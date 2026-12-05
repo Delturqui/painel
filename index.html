@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Painel da Manutenção</title>
+  <link rel="stylesheet" href="/src/shared/styles.css">
+</head>
+<body>
+  <main class="page">
+    <div class="card container" style="max-width: 400px; width: 100%;">
+      <h1 class="text-center">Painel de Manutenção</h1>
+
+      <div class="btn-group" role="navigation" aria-label="Ações principais">
+        <a href="enviar-relatorio.html" class="btn btn-primary btn-block">Enviar Ocorrências</a>
+        <a href="ver-relatorios.html" class="btn btn-success btn-block">Ocorrências Registradas</a>
+        <a href="https://estapar.olhovivo.online/" target="_blank" rel="noopener noreferrer" class="btn btn-purple btn-block">Mapa dos Parquímetros</a>
+        <button type="button" class="btn btn-danger btn-block" id="btnLogout">Sair do Sistema</button>
+      </div>
+    </div>
+  </main>
+
+  <script type="module">
+    import { requireAuth, setupGlobalAuthListener } from '/src/shared/authGuard.js'
+    import { signOut, getUser } from '/src/shared/supabaseClient.js'
+    import { showToast, setButtonLoading } from '/src/shared/ui.js'
+
+    // Protege a página - exige login
+    requireAuth('login.html')
+
+    // Listener global para logout automático
+    setupGlobalAuthListener()
+
+    const btnLogout = document.getElementById('btnLogout')
+
+    btnLogout.addEventListener('click', async () => {
+      setButtonLoading(btnLogout, true, 'Sair')
+      const { error } = await signOut()
+      setButtonLoading(btnLogout, false, 'Sair do Sistema')
+
+      if (error) {
+        showToast('Erro ao sair: ' + error.message, 'error')
+      } else {
+        showToast('Sessão encerrada', 'info')
+        // Redirecionamento feito pelo listener global
+      }
+    })
+  </script>
+</body>
+</html>

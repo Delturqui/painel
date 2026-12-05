@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ocorrências Registradas - Painel da Manutenção</title>
+  <link rel="stylesheet" href="/src/shared/styles.css">
+</head>
+<body>
+  <main class="page" style="align-items: flex-start; padding: var(--space-lg);">
+    <div class="card container-wide" style="width: 100%; max-width: 900px;">
+      <header style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-lg); flex-wrap: wrap; gap: var(--space-md);">
+        <h1 style="margin: 0;">Relatórios Enviados</h1>
+        <div style="display: flex; gap: var(--space-sm); flex-wrap: wrap;">
+          <a href="enviar-relatorio.html" class="btn btn-primary">Novo Relatório</a>
+          <a href="index.html" class="btn btn-secondary">Tela Inicial</a>
+        </div>
+      </header>
+
+      <div id="listaRelatorios">
+        <div class="empty-state">
+          <div class="empty-state-icon">📋</div>
+          <p>Carregando ocorrências...</p>
+        </div>
+      </div>
+
+      <!-- Paginação (futuro) -->
+      <div id="pagination" class="actions-bar" style="display: none;"></div>
+    </div>
+  </main>
+
+  <script type="module">
+    import { requireAuth } from '/src/shared/authGuard.js'
+    import { fetchRelatorios, updateRelatorio } from '/src/shared/supabaseClient.js'
+    import { showToast, setButtonLoading, formatDateTime, getStatusBadge, openModal } from '/src/shared/ui.js'
+
+    // Protege a página
+    requireAuth('login.html')
+
+    const container = document.getElementById('listaRelatorios')
+
+    // Carrega relatórios
+    async function carregarRelatorios() {
+      container.innerHTML = `
+        <div class="empty-state">
+          <div class="empty-state-icon">📋</div>
+          <p>Carregando ocorrências...</p>
+        </div>
+      `
+
+      const { data: relatorios, error } = await fetchRelatorios({ limit: 50 })
+
+      if (error) {
+        console.error('Erro ao buscar:', error)
+        container.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-state-icon">⚠️</div>
+            <p style="color: var(--color-danger);">Erro ao carregar dados. <button class="btn btn-primary btn-sm" onclick="carregarRelatorios()">Tentar novamente</button></p>
+          </div>
+        `
+        return
+      }
+
+      if (!relatorios || relatorios.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-state-icon">📭</div>
+            <p>Nenhum relatório enviado até o momento.</p>
+            <a href="enviar-relatorio.html" class="btn btn-primary mt-md">Enviar primeiro relatório</a>
+          </div>
+        `
+        return
+      }
+
+      let html = ''
+      relatorios.forEach(rel => {
+        const statusClass = rel.status === 'Resolvido' ? 'resolvido' : 'aberto'
+        const dataFormatada = formatDateTime(rel.created_at)
+
+        html += `
+          <article class="report-card" data-id="${rel.id}">
+            <header class="report-header">
+              <div class="report-info">
+                <span class="report-parquimetro">Parquímetro nº ${rel.numero}</span>
+                <span class="report-datetime">${dataFormatada}</span>
+              </div>
+              ${getStatusBadge(rel.status)}
+            </header>
+            <div class="report-body">
+              <div class="report-field">
+                <span class="report-field-label">Tipo de Erro:</span>
+                <span class="report-field-value">${escapeHtml(rel.tipo_erro)}</span>
+              </div>
+        `
+
+        if (rel.status === 'Resolvido') {
+          html += `
+            <div class="report-response">
+              <strong>O que foi feito:</strong>
+              <div class="report-response-text">${escapeHtml(rel.resposta || 'Sem descrição.')}</div>
+            </div>
+          `
+        } else {
+          html += `
+            <div class="response-form" id="response-form-${rel.id}">
+              <button type="button" class="btn btn-info btn-sm" onclick="mostrarResposta('${rel.id}')">Responder Relatório</button>
+              <div id="form-resp-${rel.id}" style="display: none; margin-top: var(--space-md);">
+                <label for="texto-resp-${rel.id}"><strong>Descreva o que foi feito:</strong></label>
+                <textarea id="texto-resp-${rel.id}" rows="3" placeholder="Digite a solução aplicada..."></textarea>
+                <div class="response-form-actions">
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="esconderResposta('${rel.id}')">Cancelar</button>
+                  <button type="button" class="btn btn-success btn-sm" onclick="salvarResposta('${rel.id}')">Enviar Resposta</button>
+                </div>
+              </div>
+            </div>
+          `
+        }
+
+        html += `
+            </div>
+          </article>
+        `
+      })
+
+      container.innerHTML = html
+
+      // Expõe funções globalmente para os onclicks inline
+      window.mostrarResposta = mostrarResposta
+      window.esconderResposta = esconderResposta
+      window.salvarResposta = salvarResposta
+    }
+
+    function mostrarResposta(id) {
+      document.getElementById(`form-resp-${id}`).style.display = 'block'
+      document.querySelector(`#response-form-${id} .btn-info`).style.display = 'none'
+      document.getElementById(`texto-resp-${id}`).focus()
+    }
+
+    function esconderResposta(id) {
+      document.getElementById(`form-resp-${id}`).style.display = 'none'
+      document.querySelector(`#response-form-${id} .btn-info`).style.display = 'inline-block'
+      document.getElementById(`texto-resp-${id}`).value = ''
+    }
+
+    async function salvarResposta(id) {
+      const textarea = document.getElementById(`texto-resp-${id}`)
+      const resposta = textarea.value.trim()
+
+      if (!resposta) {
+        showToast('Descreva o que foi feito antes de enviar.', 'warning')
+        textarea.focus()
+        return
+      }
+
+      const btn = document.querySelector(`#form-resp-${id} .btn-success`)
+      setButtonLoading(btn, true)
+
+      const { error } = await updateRelatorio(id, { status: 'Resolvido', resposta })
+
+      setButtonLoading(btn, false)
+
+      if (error) {
+        console.error('Erro ao atualizar:', error)
+        showToast('Não foi possível salvar a resposta.', 'error')
+      } else {
+        showToast('Relatório marcado como resolvido!', 'success')
+        carregarRelatorios()
+      }
+    }
+
+    // Helper para escapar HTML (evita XSS)
+    function escapeHtml(text) {
+      const div = document.createElement('div')
+      div.textContent = text
+      return div.innerHTML
+    }
+
+    // Carrega ao abrir
+    carregarRelatorios()
+  </script>
+</body>
+</html>

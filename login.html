@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login - Painel da Manutenção</title>
+  <link rel="stylesheet" href="/src/shared/styles.css">
+</head>
+<body>
+  <main class="page">
+    <div class="card container" style="max-width: 400px; width: 100%;">
+      <h1 class="text-center">Acessar Painel</h1>
+
+      <div id="errorMessage" class="error-message" role="alert"></div>
+
+      <form id="loginForm" novalidate>
+        <div class="form-group">
+          <label for="username">Usuário</label>
+          <input type="text" id="username" name="username" placeholder="seu usuario" required autocomplete="username" autofocus minlength="3" maxlength="30" pattern="[a-zA-Z0-9_]+">
+          <small style="color: var(--color-text-muted); font-size: 0.75rem;">Apenas letras, números e _</small>
+        </div>
+
+        <div class="form-group">
+          <label for="password">Senha</label>
+          <input type="password" id="password" name="password" placeholder="••••••••" required autocomplete="current-password">
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block" id="btnLogin">Entrar</button>
+      </form>
+
+      <p class="back-link text-center mt-md" style="font-size: var(--font-size-sm); color: var(--color-text-muted);">
+        Não tem conta? Entre em contato com o administrador.
+      </p>
+    </div>
+  </main>
+
+  <script type="module">
+    import { redirectIfAuthenticated } from '/src/shared/authGuard.js'
+    import { signIn, getEmailByUsername } from '/src/shared/supabaseClient.js'
+    import { showToast, setButtonLoading, clearFieldErrors } from '/src/shared/ui.js'
+
+    // Se já logado, redireciona para o painel
+    redirectIfAuthenticated('index.html')
+
+    const form = document.getElementById('loginForm')
+    const btnLogin = document.getElementById('btnLogin')
+    const errorMessage = document.getElementById('errorMessage')
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault()
+      clearFieldErrors(form)
+      errorMessage.style.display = 'none'
+      errorMessage.textContent = ''
+
+      const formData = new FormData(form)
+      const username = formData.get('username').trim().toLowerCase()
+      const password = formData.get('password')
+
+      // Validação básica
+      if (!username || !password) {
+        errorMessage.textContent = 'Preencha usuário e senha.'
+        errorMessage.style.display = 'block'
+        return
+      }
+
+      if (!/^[a-zA-Z0-9_]{3,30}$/.test(username)) {
+        errorMessage.textContent = 'Nome de usuário inválido (3-30 chars, apenas letras, números e _).'
+        errorMessage.style.display = 'block'
+        return
+      }
+
+      setButtonLoading(btnLogin, true)
+
+      // 1. Busca email pelo username
+      const { data: email, error: lookupError } = await getEmailByUsername(username)
+
+      if (lookupError || !email) {
+        setButtonLoading(btnLogin, false)
+        errorMessage.textContent = 'Usuário não encontrado.'
+        errorMessage.style.display = 'block'
+        document.getElementById('username').focus()
+        return
+      }
+
+      // 2. Faz login com email+senha
+      const { data, error } = await signIn(email, password)
+
+      setButtonLoading(btnLogin, false)
+
+      if (error) {
+        errorMessage.textContent = 'Usuário ou senha incorretos.'
+        errorMessage.style.display = 'block'
+        document.getElementById('password').focus()
+      } else {
+        showToast('Login realizado com sucesso!', 'success')
+        window.location.href = 'index.html'
+      }
+    })
+  </script>
+</body>
+</html>
