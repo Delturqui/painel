@@ -74,7 +74,7 @@ export async function insertRelatorio({ numero, tipoErro }) {
   return { data, error }
 }
 
-// Buscar relatórios do usuário logado
+// Buscar relatórios (colaborativo: todos logados veem tudo)
 export async function fetchRelatorios({ status, limit = 100, offset = 0 } = {}) {
   const user = await getUser()
   if (!user) throw new Error('Usuário não autenticado')
@@ -82,7 +82,7 @@ export async function fetchRelatorios({ status, limit = 100, offset = 0 } = {}) 
   let query = supabase
     .from('relatorios')
     .select('*')
-    .eq('user_id', user.id)
+    // SEM .eq('user_id', user.id) - RLS policy "Logados veem todos os relatórios" já filtra
     .order('created_at', { ascending: false })
     .range(offset, offset + limit - 1)
 
