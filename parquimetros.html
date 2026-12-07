@@ -6,7 +6,7 @@
   <title>Parquímetros & Erros - Painel de Manutenção</title>
   <link rel="stylesheet" href="/src/shared/styles.css">
 </head>
-<body>
+<body class="has-topbar">
   <header class="top-bar">
     <div class="top-bar-left">
       <a href="index.html" class="logo">🔧 Painel Manutenção</a>
@@ -126,7 +126,7 @@
 
   <script type="module">
     import { requireAuth, setupGlobalAuthListener } from '/src/shared/authGuard.js'
-    import { signOut, getUser, getUserCidadeId } from '/src/shared/supabaseClient.js'
+    import { signOut, getUser, getUserCidadeId, getProfile } from '/src/shared/supabaseClient.js'
     import {
       fetchParquimetros, createParquimetro, updateParquimetro, deleteParquimetro, toggleParquimetroAtivo,
       fetchTiposErro, createTipoErro, updateTipoErro, deleteTipoErro, toggleTipoErroAtivo
@@ -172,22 +172,29 @@
 
     // Inicialização
     async function init() {
-      currentCidadeId = await getUserCidadeId()
-      if (!currentCidadeId) {
-        showToast('Erro: cidade não definida no perfil', 'error')
-        return
+      // Admin não precisa de cidade_id - pega do perfil se não for admin
+      const { data: profile } = await getProfile()
+      const isAdmin = profile?.data?.role === 'admin'
+
+      if (!isAdmin) {
+        currentCidadeId = await getUserCidadeId()
+        if (!currentCidadeId) {
+          showToast('Erro: cidade não definida no perfil', 'error')
+          return
+        }
       }
 
       // Carrega info do usuário
       const user = await getUser()
       if (user) {
-        const { data: profile } = await import('/src/shared/supabaseClient.js').then(m => m.getProfile())
+        const { data: profile } = await getProfile()
         if (profile?.data) {
-          userInfoEl.textContent = `${profile.data.username} (${profile.data.role}) - ${profile.data.cidade_id ? 'Cidade OK' : 'Sem cidade'}`
+          const p = profile.data
+          userInfoEl.textContent = `${p.username} (${p.role})`
         }
       }
 
-      // Carrega dados
+      // Carrega dados (se admin, carrega todos; senão filtra por cidade)
       await loadParquimetros()
       await loadErros()
 
@@ -228,7 +235,11 @@
 
     // ========== PARQUÍMETROS ==========
     async function loadParquimetros() {
-      const { data, error } = await fetchParquimetros({ cidadeId: currentCidadeId })
+      // Admin vê todos, outros filtram por cidade
+      const { data, error } = isAdmin
+        ? await fetchParquimetros({})
+        : await fetchParquimetros({ cidadeId: currentCidadeId })
+
       if (error) {
         showToast('Erro ao carregar parquímetros: ' + error.message, 'error')
         return
@@ -286,6 +297,21 @@
           return
         }
 
+        // Para admin, precisa selecionar a cidade (por enquanto usa a primeira cidade do perfil ou primeira ativa)
+        let cidadeId = currentCidadeId
+        if (isAdmin && !cidadeId) {
+          // Busca a primeira cidade ativa
+          const { data: cidades } = await import('/src/shared/supabaseClient.js').then(m => m.fetchCidades())
+          if (cidades && cidades.length > 0) {
+            cidadeId = cidades[0].id
+          }
+        }
+
+        if (!cidadeId) {
+          showToast('Erro: cidade não definida', 'error')
+          return
+        }
+
         const btn = document.getElementById('btnSalvarParquimetro')
         setButtonLoading(btn, true)
 
@@ -293,7 +319,7 @@
         if (editingParquimetroId) {
           result = await updateParquimetro(editingParquimetroId, { numero, identificador, localizacao })
         } else {
-          result = await createParquimetro({ cidadeId: currentCidadeId, numero, identificador, localizacao })
+          result = await createParquimetro({ cidadeId, numero, identificador, localizacao })
         }
 
         setButtonLoading(btn, false)
@@ -345,7 +371,10 @@
 
     // ========== ERROS ==========
     async function loadErros() {
-      const { data, error } = await fetchTiposErro({ cidadeId: currentCidadeId })
+      const { data, error } = isAdmin
+        ? await fetchTiposErro({})
+        : await fetchTiposErro({ cidadeId: currentCidadeId })
+
       if (error) {
         showToast('Erro ao carregar erros: ' + error.message, 'error')
         return
@@ -400,6 +429,19 @@
           return
         }
 
+        let cidadeId = currentCidadeId
+        if (isAdmin && !cidadeId) {
+          const { data: cidades } = await import('/src/shared/supabaseClient.js').then(m => m.fetchCidades())
+          if (cidades && cidades.length > 0) {
+            cidadeId = cidades[0].id
+          }
+        }
+
+        if (!cidadeId) {
+          showToast('Erro: cidade não definida', 'error')
+          return
+        }
+
         const btn = document.getElementById('btnSalvarErro')
         setButtonLoading(btn, true)
 
@@ -407,7 +449,7 @@
         if (editingErroId) {
           result = await updateTipoErro(editingErroId, { codigo, descricao })
         } else {
-          result = await createTipoErro({ cidadeId: currentCidadeId, codigo, descricao })
+          result = await createTipoErro({ cidadeId, codigo, descricao })
         }
 
         setButtonLoading(btn, false)

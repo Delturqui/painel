@@ -6,7 +6,7 @@
   <title>Estoque - Painel de Manutenção</title>
   <link rel="stylesheet" href="/src/shared/styles.css">
 </head>
-<body>
+<body class="has-topbar">
   <header class="top-bar">
     <div class="top-bar-left">
       <a href="index.html" class="logo">🔧 Painel Manutenção</a>
@@ -195,19 +195,22 @@
 
     // Inicialização
     async function init() {
-      currentCidadeId = await getUserCidadeId()
-      if (!currentCidadeId) {
-        showToast('Erro: cidade não definida no perfil', 'error')
-        return
+      // Admin não precisa de cidade_id
+      const { data: profile } = await getProfile()
+      const isAdmin = profile?.data?.role === 'admin'
+
+      if (!isAdmin) {
+        currentCidadeId = await getUserCidadeId()
+        if (!currentCidadeId) {
+          showToast('Erro: cidade não definida no perfil', 'error')
+          return
+        }
       }
 
       // Carrega info do usuário
       const user = await getUser()
-      if (user) {
-        const { data: profile } = await import('/src/shared/supabaseClient.js').then(m => m.getProfile())
-        if (profile?.data) {
-          userInfoEl.textContent = `${profile.data.username} (${profile.data.role})`
-        }
+      if (user && profile?.data) {
+        userInfoEl.textContent = `${profile.data.username} (${profile.data.role})`
       }
 
       await loadEstoque()
@@ -230,8 +233,24 @@
       formPeca.addEventListener('submit', async (e) => {
         e.preventDefault()
         const formData = new FormData(formPeca)
+
+        // Para admin criando nova peça, precisa de cidadeId
+        let cidadeId = currentCidadeId
+        if (isAdmin && !editingPecaId && !cidadeId) {
+          // Busca a primeira cidade ativa
+          const { data: cidades } = await import('/src/shared/supabaseClient.js').then(m => m.fetchCidades())
+          if (cidades && cidades.length > 0) {
+            cidadeId = cidades[0].id
+          }
+        }
+
+        if (!cidadeId) {
+          showToast('Erro: cidade não definida', 'error')
+          return
+        }
+
         const payload = {
-          cidadeId: currentCidadeId,
+          cidadeId,
           nome: formData.get('nome').trim(),
           identificador: formData.get('identificador').trim().toUpperCase(),
           quantidade: parseInt(formData.get('quantidade')) || 0,
@@ -270,7 +289,9 @@
       })
 
       btnVerMovimentacoes.addEventListener('click', async () => {
-        const { data, error } = await fetchEstoqueMovimentacoes({ cidadeId: currentCidadeId, limit: 100 })
+        const { data, error } = isAdmin
+          ? await fetchEstoqueMovimentacoes({ limit: 100 })
+          : await fetchEstoqueMovimentacoes({ cidadeId: currentCidadeId, limit: 100 })
         if (error) {
           showToast('Erro ao carregar movimentações: ' + error.message, 'error')
           return
@@ -343,7 +364,9 @@
     }
 
     async function loadEstoque() {
-      const { data, error } = await fetchEstoque({ cidadeId: currentCidadeId })
+      const { data, error } = isAdmin
+        ? await fetchEstoque({})
+        : await fetchEstoque({ cidadeId: currentCidadeId })
       if (error) {
         showToast('Erro ao carregar estoque: ' + error.message, 'error')
         return

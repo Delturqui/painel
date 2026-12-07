@@ -6,7 +6,7 @@
   <title>Painel da Manutenção</title>
   <link rel="stylesheet" href="/src/shared/styles.css">
 </head>
-<body>
+<body class="has-topbar">
   <header class="top-bar">
     <div class="top-bar-left">
       <a href="index.html" class="logo">🔧 Painel Manutenção</a>
@@ -105,7 +105,8 @@
           // Atualiza subtitle do dashboard
           const subtitle = document.getElementById('dashboardSubtitle')
           if (subtitle) {
-            const cidade = p.cidade_id ? 'Cidade vinculada' : 'Sem cidade vinculada'
+            const isAdmin = p.role === 'admin'
+            const cidade = p.cidade_id ? 'Cidade vinculada' : (isAdmin ? 'Admin (todas as cidades)' : 'Sem cidade vinculada')
             const regional = p.regional_id ? ' | Regional vinculada' : ''
             subtitle.textContent = `${cidade}${regional}`
           }
