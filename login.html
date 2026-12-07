@@ -118,7 +118,9 @@
       } else {
         // Verifica se a cidade do usuário bate com a selecionada
         const { data: profile } = await getProfile()
-        if (profile?.data && profile.data.cidade_id !== cidadeId) {
+        // Admin ignora verificação de cidade (pode acessar qualquer uma)
+        const isAdmin = profile?.data?.role === 'admin'
+        if (profile?.data && !isAdmin && profile.data.cidade_id !== cidadeId) {
           await signOut()
           errorMessage.textContent = 'Este usuário não pertence à cidade selecionada.'
           errorMessage.style.display = 'block'
