@@ -50,7 +50,7 @@
 
   <script type="module">
     import { requireAuth, setupGlobalAuthListener } from '/src/shared/authGuard.js'
-    import { signOut, getUser, getUserCidadeId, insertRelatorio, fetchParquimetros, fetchTiposErro, fetchCidadeById } from '/src/shared/supabaseClient.js'
+    import { signOut, getUser, getUserCidadeId, insertRelatorio, fetchParquimetros, fetchTiposErro, fetchCidadeById, getProfile } from '/src/shared/supabaseClient.js'
     import { showToast, setButtonLoading, validateRequired, clearFieldErrors } from '/src/shared/ui.js'
 
     // Protege a página
@@ -165,7 +165,7 @@
     function setupLogout() {
       btnLogout.addEventListener('click', async () => {
         setButtonLoading(btnLogout, true, 'Sair')
-        const { error } = await import('/src/shared/supabaseClient.js').then(m => m.signOut())
+        const { error } = await signOut()
         setButtonLoading(btnLogout, false, 'Sair')
         if (error) showToast('Erro ao sair: ' + error.message, 'error')
       })
