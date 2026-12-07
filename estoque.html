@@ -151,7 +151,7 @@
 
   <script type="module">
     import { requireAuth, setupGlobalAuthListener } from '/src/shared/authGuard.js'
-    import { signOut, getUser, getUserCidadeId, fetchCidades } from '/src/shared/supabaseClient.js'
+    import { signOut, getUser, getUserCidadeId, fetchCidades, getProfile } from '/src/shared/supabaseClient.js'
     import {
       fetchEstoque, createPecaEstoque, updatePecaEstoque, deletePecaEstoque,
       adjustEstoqueQuantidade, fetchEstoqueMovimentacoes
