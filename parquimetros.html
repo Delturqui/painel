@@ -141,6 +141,7 @@
     let currentCidadeId = null
     let editingParquimetroId = null
     let editingErroId = null
+    let isAdmin = false  // Escopo do módulo para acesso em todas as funções
 
     // Elementos
     const userInfoEl = document.getElementById('userInfo')
@@ -174,7 +175,7 @@
     async function init() {
       // Admin não precisa de cidade_id - pega do perfil se não for admin
       const { data: profile } = await getProfile()
-      const isAdmin = profile?.data?.role === 'admin'
+      isAdmin = profile?.data?.role === 'admin'
 
       if (!isAdmin) {
         currentCidadeId = await getUserCidadeId()
