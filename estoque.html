@@ -53,18 +53,8 @@
               <input type="number" id="pecaQuantidade" name="quantidade" min="0" value="0">
             </div>
             <div class="form-group">
-              <label for="pecaUnidade">Unidade</label>
-              <input type="text" id="pecaUnidade" name="unidade" value="un" maxlength="10" placeholder="un, kg, m">
-            </div>
-          </div>
-          <div class="form-row">
-            <div class="form-group">
               <label for="pecaEstoqueMinimo">Estoque Mínimo (alerta)</label>
               <input type="number" id="pecaEstoqueMinimo" name="estoqueMinimo" min="0" value="0">
-            </div>
-            <div class="form-group">
-              <label for="pecaLocalizacao">Localização no Almoxarifado</label>
-              <input type="text" id="pecaLocalizacao" name="localizacaoEstoque" placeholder="Ex: Prateleira A3 - Setor Sensores" maxlength="100">
             </div>
           </div>
           <div class="form-actions">
@@ -84,8 +74,6 @@
             <th>Nome</th>
             <th>Qtd Atual</th>
             <th>Mínimo</th>
-            <th>Unidade</th>
-            <th>Localização</th>
             <th>Status</th>
             <th>Ações</th>
           </tr>
@@ -260,9 +248,7 @@
           nome: formData.get('nome').trim(),
           identificador: formData.get('identificador').trim().toUpperCase(),
           quantidade: parseInt(formData.get('quantidade')) || 0,
-          unidade: formData.get('unidade') || 'un',
-          estoqueMinimo: parseInt(formData.get('estoqueMinimo')) || 0,
-          localizacaoEstoque: formData.get('localizacaoEstoque')?.trim() || null
+          estoqueMinimo: parseInt(formData.get('estoqueMinimo')) || 0
         }
 
         console.log('DEBUG payload:', payload)
@@ -406,8 +392,6 @@
             <td>${escapeHtml(p.nome)}</td>
             <td class="text-center"><strong>${p.quantidade}</strong></td>
             <td class="text-center">${p.estoque_minimo}</td>
-            <td class="text-center">${escapeHtml(p.unidade)}</td>
-            <td>${escapeHtml(p.localizacao_estoque || '-')}</td>
             <td class="text-center"><span class="status-badge ${statusClass}">${statusText}</span></td>
             <td>
               <div class="btn-group-horizontal" style="gap: 0.25rem;">
@@ -464,9 +448,7 @@
         document.getElementById('pecaNome').value = data.nome
         document.getElementById('pecaIdentificador').value = data.identificador
         document.getElementById('pecaQuantidade').value = data.qtd ?? data.quantidade
-        document.getElementById('pecaUnidade').value = data.unidade
         document.getElementById('pecaEstoqueMinimo').value = data.min ?? data.estoque_minimo
-        document.getElementById('pecaLocalizacao').value = data.local ?? data.localizacao_estoque ?? ''
       } else {
         editingPecaId = null
         pecaFormTitle.textContent = 'Nova Peça'
