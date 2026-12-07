@@ -151,7 +151,7 @@
 
   <script type="module">
     import { requireAuth, setupGlobalAuthListener } from '/src/shared/authGuard.js'
-    import { signOut, getUser, getUserCidadeId } from '/src/shared/supabaseClient.js'
+    import { signOut, getUser, getUserCidadeId, fetchCidades } from '/src/shared/supabaseClient.js'
     import {
       fetchEstoque, createPecaEstoque, updatePecaEstoque, deletePecaEstoque,
       adjustEstoqueQuantidade, fetchEstoqueMovimentacoes
@@ -235,18 +235,23 @@
         e.preventDefault()
         const formData = new FormData(formPeca)
 
+        // DEBUG
+        console.log('DEBUG estoque submit:', { isAdmin, currentCidadeId, editingPecaId })
+
         // Para admin criando nova peça, precisa de cidadeId
         let cidadeId = currentCidadeId
         if (isAdmin && !editingPecaId && !cidadeId) {
           // Busca a primeira cidade ativa
-          const { data: cidades } = await import('/src/shared/supabaseClient.js').then(m => m.fetchCidades())
+          const { data: cidades, error: cidadesError } = await fetchCidades()
+          console.log('DEBUG fetchCidades:', { cidades, cidadesError })
           if (cidades && cidades.length > 0) {
             cidadeId = cidades[0].id
           }
         }
 
         if (!cidadeId) {
-          showToast('Erro: cidade não definida', 'error')
+          showToast('Erro: cidade não definida. Ver console (F12).', 'error')
+          console.error('ERRO: cidadeId indefinido', { isAdmin, currentCidadeId })
           return
         }
 
@@ -259,6 +264,8 @@
           estoqueMinimo: parseInt(formData.get('estoqueMinimo')) || 0,
           localizacaoEstoque: formData.get('localizacaoEstoque')?.trim() || null
         }
+
+        console.log('DEBUG payload:', payload)
 
         if (!payload.nome || !payload.identificador) {
           showToast('Preencha nome e ID da peça', 'warning')
@@ -274,6 +281,8 @@
         } else {
           result = await createPecaEstoque(payload)
         }
+
+        console.log('DEBUG result:', result)
 
         setButtonLoading(btn, false)
 
