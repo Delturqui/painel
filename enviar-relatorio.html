@@ -7,127 +7,171 @@
   <link rel="stylesheet" href="/src/shared/styles.css">
 </head>
 <body>
-  <main class="page">
-    <div class="card container" style="max-width: 500px; width: 100%;">
-      <h1 class="text-center">Novo Relatório de Erro</h1>
+  <header class="top-bar">
+    <div class="top-bar-left">
+      <a href="index.html" class="logo">🔧 Painel Manutenção</a>
+      <span class="divider">|</span>
+      <span class="page-title">Nova Ocorrência</span>
+    </div>
+    <div class="top-bar-right">
+      <span id="userInfo" class="user-info"></span>
+      <button id="btnLogout" class="btn btn-sm btn-outline">Sair</button>
+    </div>
+  </header>
+
+  <main class="container-main">
+    <div class="card" style="max-width: 600px; margin: 0 auto;">
+      <h1>Nova Ocorrência</h1>
+      <p id="cidadeInfo" class="text-muted" style="margin-bottom: var(--space-lg);"></p>
 
       <form id="formRelatorio" novalidate>
         <!-- Seleção do parquímetro -->
         <div class="form-group">
-          <label for="numero">Selecione o Parquímetro</label>
-          <select id="numero" name="numero" required aria-required="true">
-            <option value="" hidden>Selecione...</option>
+          <label for="parquimetroId">Parquímetro *</label>
+          <select id="parquimetroId" name="parquimetro_id" required aria-required="true">
+            <option value="">Carregando parquímetros...</option>
           </select>
         </div>
 
         <!-- Seleção do tipo de erro -->
         <div class="form-group">
-          <label for="tipoErro">Tipo de Erro</label>
-          <select id="tipoErro" name="tipoErro" required aria-required="true">
-            <option value="" hidden>Selecione o erro...</option>
-            <option value="Porta Aberta">Porta Aberta (EE)</option>
-            <option value="Bateria Baixa">Bateria Baixa (EC)</option>
-            <option value="Problema na Impressora">Problema na Impressora (E0)</option>
-            <option value="Falta de Papel">Falta de Papel (E1)</option>
-            <option value="Erro Relógio">Erro no Relógio (E2)</option>
-            <option value="Coleta de Dados">Coleta de Dados (E3)</option>
-            <option value="Pré-Cofre Devolução">Problema na Devolução de moedas (E4)</option>
-            <option value="Pré-Cofre Recolhimento">Problema no Recolhimento de moedas (E5)</option>
-            <option value="Cofre Cheio">Capacidade Máxima do Cofre (E6)</option>
-            <option value="Cofre Aberto">Cofre Aberto ou Violado (E7)</option>
-            <option value="Cassete Moedas">Cassete de Moedas Ausente (E8)</option>
-            <option value="Sensor de Moedas">Travamento do Sensor de Moedas (E9)</option>
-            <option value="Cartão">Travamento no Sensor do Cartão (EA)</option>
-            <option value="Envio de Dados">Envio de Dados (ED)</option>
+          <label for="tipoErroId">Tipo de Erro *</label>
+          <select id="tipoErroId" name="tipo_erro_id" required aria-required="true">
+            <option value="">Carregando tipos de erro...</option>
           </select>
         </div>
 
-        <button type="submit" class="btn btn-primary btn-block" id="btnEnviar">Enviar Relatório</button>
+        <button type="submit" class="btn btn-primary btn-block btn-lg" id="btnEnviar">Enviar Ocorrência</button>
       </form>
 
-      <a href="index.html" class="back-link">Voltar ao Painel Inicial</a>
+      <a href="index.html" class="back-link">Voltar ao Painel</a>
     </div>
   </main>
 
   <script type="module">
-    import { requireAuth } from '/src/shared/authGuard.js'
-    import { insertRelatorio } from '/src/shared/supabaseClient.js'
+    import { requireAuth, setupGlobalAuthListener } from '/src/shared/authGuard.js'
+    import { signOut, getUser, getUserCidadeId, insertRelatorio, fetchParquimetros, fetchTiposErro, fetchCidadeById } from '/src/shared/supabaseClient.js'
     import { showToast, setButtonLoading, validateRequired, clearFieldErrors } from '/src/shared/ui.js'
 
     // Protege a página
     requireAuth('login.html')
+    setupGlobalAuthListener()
 
-    // Preenche select com números específicos dos parquímetros
-    const selectNumero = document.getElementById('numero')
-    const parquimetros = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 30, 31, 32, 34, 35, 36, 38, 39, 40]
-    parquimetros.forEach(num => {
-      const option = document.createElement('option')
-      option.value = num
-      option.textContent = num
-      selectNumero.appendChild(option)
-    })
-
+    const userInfoEl = document.getElementById('userInfo')
+    const btnLogout = document.getElementById('btnLogout')
+    const cidadeInfoEl = document.getElementById('cidadeInfo')
+    const parquimetroSelect = document.getElementById('parquimetroId')
+    const tipoErroSelect = document.getElementById('tipoErroId')
     const form = document.getElementById('formRelatorio')
     const btnEnviar = document.getElementById('btnEnviar')
 
-    form.addEventListener('submit', async (e) => {
+    let currentCidadeId = null
+
+    async function init() {
+      currentCidadeId = await getUserCidadeId()
+      if (!currentCidadeId) {
+        showToast('Erro: cidade não definida no perfil', 'error')
+        return
+      }
+
+      // Carrega info do usuário
+      const user = await getUser()
+      if (user) {
+        const { data: profile } = await import('/src/shared/supabaseClient.js').then(m => m.getProfile())
+        if (profile?.data) {
+          userInfoEl.textContent = `${profile.data.username} (${profile.data.role})`
+        }
+      }
+
+      // Carrega cidade info
+      const { data: cidade } = await fetchCidadeById(currentCidadeId)
+      if (cidade) {
+        cidadeInfoEl.textContent = `Cidade: ${cidade.nome}/${cidade.uf}`
+      }
+
+      // Carrega parquímetros e erros da cidade
+      await loadParquimetros()
+      await loadTiposErro()
+
+      // Event listeners
+      form.addEventListener('submit', handleSubmit)
+      setupLogout()
+    }
+
+    async function loadParquimetros() {
+      const { data, error } = await fetchParquimetros({ cidadeId: currentCidadeId, status: true })
+      if (error) {
+        showToast('Erro ao carregar parquímetros: ' + error.message, 'error')
+        parquimetroSelect.innerHTML = '<option value="">Erro ao carregar</option>'
+        return
+      }
+      renderSelect(parquimetroSelect, data || [], 'Selecione o parquímetro...', 'numero', 'identificador', 'localizacao')
+    }
+
+    async function loadTiposErro() {
+      const { data, error } = await fetchTiposErro({ cidadeId: currentCidadeId, status: true })
+      if (error) {
+        showToast('Erro ao carregar tipos de erro: ' + error.message, 'error')
+        tipoErroSelect.innerHTML = '<option value="">Erro ao carregar</option>'
+        return
+      }
+      renderSelect(tipoErroSelect, data || [], 'Selecione o tipo de erro...', 'codigo', 'descricao')
+    }
+
+    function renderSelect(selectEl, items, placeholder, valueField, ...labelFields) {
+      selectEl.innerHTML = `<option value="">${placeholder}</option>`
+      items.forEach(item => {
+        const opt = document.createElement('option')
+        opt.value = item.id
+        const labels = labelFields.map(f => item[f]).filter(Boolean)
+        opt.textContent = labels.join(' — ')
+        selectEl.appendChild(opt)
+      })
+    }
+
+    async function handleSubmit(e) {
       e.preventDefault()
       clearFieldErrors(form)
 
       const formData = new FormData(form)
-      const errors = validateRequired(formData, ['numero', 'tipoErro'])
+      const parquimetroId = formData.get('parquimetro_id')
+      const tipoErroId = formData.get('tipo_erro_id')
 
-      if (errors.length > 0) {
-        errors.forEach(field => {
-          showFieldError(field, 'Campo obrigatório')
-        })
-        showToast('Preencha todos os campos obrigatórios', 'warning')
-        return
-      }
-
-      const numero = parseInt(formData.get('numero'), 10)
-      const tipoErro = formData.get('tipoErro')
-      const parquimetrosValidos = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 30, 31, 32, 34, 35, 36, 38, 39, 40]
-
-      if (isNaN(numero) || !parquimetrosValidos.includes(numero)) {
-        showFieldError('numero', 'Parquímetro inválido')
-        showToast('Selecione um parquímetro válido da lista', 'warning')
+      if (!parquimetroId || !tipoErroId) {
+        showToast('Selecione parquímetro e tipo de erro', 'warning')
         return
       }
 
       setButtonLoading(btnEnviar, true)
 
-      const { data, error } = await insertRelatorio({ numero, tipoErro })
-      console.log('DEBUG insertRelatorio:', { data, error })
+      const { data, error } = await insertRelatorio({
+        cidadeId: currentCidadeId,
+        parquimetroId,
+        tipoErroId
+      })
 
       setButtonLoading(btnEnviar, false)
 
       if (error) {
         console.error('Erro ao salvar:', error)
-        showToast('Erro ao enviar relatório. Tente novamente.', 'error')
+        showToast('Erro ao enviar ocorrência. Tente novamente.', 'error')
       } else {
-        showToast('Relatório enviado com sucesso!', 'success')
+        showToast('Ocorrência enviada com sucesso!', 'success')
         form.reset()
-        // Redireciona após breve delay para o usuário ver o toast
         setTimeout(() => window.location.href = 'ver-relatorios.html', 1200)
       }
-    })
-
-    // Helper local para mostrar erro no campo (importado do ui.js seria melhor, mas mantemos inline para simplicidade)
-    function showFieldError(fieldName, message) {
-      const input = document.querySelector(`[name="${fieldName}"]`)
-      if (input) {
-        input.style.borderColor = '#dc3545'
-        let errorEl = input.parentNode.querySelector('.field-error')
-        if (!errorEl) {
-          errorEl = document.createElement('div')
-          errorEl.className = 'field-error'
-          errorEl.style.cssText = 'color: #dc3545; font-size: 0.8rem; margin-top: 0.25rem;'
-          input.parentNode.appendChild(errorEl)
-        }
-        errorEl.textContent = message
-      }
     }
+
+    function setupLogout() {
+      btnLogout.addEventListener('click', async () => {
+        setButtonLoading(btnLogout, true, 'Sair')
+        const { error } = await import('/src/shared/supabaseClient.js').then(m => m.signOut())
+        setButtonLoading(btnLogout, false, 'Sair')
+        if (error) showToast('Erro ao sair: ' + error.message, 'error')
+      })
+    }
+
+    init()
   </script>
 </body>
 </html>

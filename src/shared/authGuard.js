@@ -1,14 +1,10 @@
-import { getSession, onAuthStateChange } from './supabaseClient.js'
+import { getSession, getUserRole, getUserCidadeId, onAuthStateChange } from './supabaseClient.js'
 
 /**
- * Guards de autenticação para proteger páginas
- * Uso: importe e chame no topo do script de cada página
+ * Guards de autenticação e autorização
  */
 
-/**
- * Páginas que EXIGEM login (index, enviar-relatorio, ver-relatorios)
- * Redireciona para login.html se não autenticado
- */
+// Páginas que EXIGEM login
 export async function requireAuth(redirectTo = 'login.html') {
   const session = await getSession()
   if (!session) {
@@ -18,9 +14,7 @@ export async function requireAuth(redirectTo = 'login.html') {
   return session
 }
 
-/**
- * Página de login - redireciona para index.html se JÁ logado
- */
+// Login page - redireciona se JÁ logado
 export async function redirectIfAuthenticated(to = 'index.html') {
   const session = await getSession()
   if (session) {
@@ -30,25 +24,58 @@ export async function redirectIfAuthenticated(to = 'index.html') {
   return null
 }
 
-/**
- * Listener global opcional - redireciona automaticamente no logout
- * Chame uma vez no app (ex: no index.html principal)
- */
+// Listener global de logout
 export function setupGlobalAuthListener() {
   onAuthStateChange((event, session) => {
-    if (event === 'SIGNED_OUT') {
-      // Evita loop se já estiver na login
-      if (!window.location.pathname.endsWith('login.html')) {
-        window.location.href = 'login.html'
-      }
+    if (event === 'SIGNED_OUT' && !window.location.pathname.endsWith('login.html')) {
+      window.location.href = 'login.html'
     }
   })
 }
 
-/**
- * Obtém usuário atual de forma síncrona (após requireAuth)
- */
-export function getCurrentUser() {
-  const session = getSession()
-  return session?.user ?? null
+// Verifica se usuário tem role específica
+export async function requireRole(allowedRoles, redirectTo = 'index.html') {
+  const role = await getUserRole()
+  if (!allowedRoles.includes(role)) {
+    window.location.href = redirectTo
+    return false
+  }
+  return true
+}
+
+// Verifica se usuário tem acesso à cidade (para páginas de cidade específica)
+export async function requireCidadeAccess(cidadeId, redirectTo = 'index.html') {
+  const role = await getUserRole()
+  const userCidadeId = await getUserCidadeId()
+  const userRegionalId = await getUserRegionalId()
+
+  // Admin acessa tudo
+  if (role === 'admin') return true
+
+  // Gerente acessa cidades da sua regional
+  if (role === 'gerente') {
+    // A verificação real é via RLS, mas podemos checar aqui para UX
+    return true // RLS vai bloquear se não tiver acesso
+  }
+
+  // Técnico só acessa sua cidade
+  if (role === 'tecnico') {
+    if (userCidadeId !== cidadeId) {
+      window.location.href = redirectTo
+      return false
+    }
+    return true
+  }
+
+  return false
+}
+
+// Retorna info do usuário atual para exibição
+export async function getCurrentUserInfo() {
+  const [role, cidadeId, regionalId] = await Promise.all([
+    getUserRole(),
+    getUserCidadeId(),
+    getUserRegionalId()
+  ])
+  return { role, cidadeId, regionalId }
 }

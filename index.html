@@ -7,44 +7,138 @@
   <link rel="stylesheet" href="/src/shared/styles.css">
 </head>
 <body>
-  <main class="page">
-    <div class="card container" style="max-width: 400px; width: 100%;">
-      <h1 class="text-center">Painel de Manutenção</h1>
-
-      <div class="btn-group" role="navigation" aria-label="Ações principais">
-        <a href="enviar-relatorio.html" class="btn btn-primary btn-block">Enviar Ocorrências</a>
-        <a href="ver-relatorios.html" class="btn btn-success btn-block">Ocorrências Registradas</a>
-        <a href="https://estapar.olhovivo.online/" target="_blank" rel="noopener noreferrer" class="btn btn-purple btn-block">Mapa dos Parquímetros</a>
-        <button type="button" class="btn btn-danger btn-block" id="btnLogout">Sair do Sistema</button>
-      </div>
+  <header class="top-bar">
+    <div class="top-bar-left">
+      <a href="index.html" class="logo">🔧 Painel Manutenção</a>
     </div>
+    <div class="top-bar-right">
+      <span id="userInfo" class="user-info"></span>
+      <button id="btnLogout" class="btn btn-sm btn-outline">Sair</button>
+    </div>
+  </header>
+
+  <main class="container-main">
+    <section class="dashboard-header">
+      <h1>Painel de Controle</h1>
+      <p id="dashboardSubtitle">Bem-vindo ao sistema de manutenção</p>
+    </section>
+
+    <div class="dashboard-grid">
+      <!-- Card Enviar Relatório -->
+      <a href="enviar-relatorio.html" class="dashboard-card">
+        <div class="card-icon">📝</div>
+        <h3>Enviar Ocorrência</h3>
+        <p>Registrar nova ocorrência em parquímetro</p>
+        <span class="card-arrow">→</span>
+      </a>
+
+      <!-- Card Ver Relatórios -->
+      <a href="ver-relatorios.html" class="dashboard-card">
+        <div class="card-icon">📋</div>
+        <h3>Ocorrências Registradas</h3>
+        <p>Visualizar e responder ocorrências</p>
+        <span class="card-arrow">→</span>
+      </a>
+
+      <!-- Card Parquímetros & Erros -->
+      <a href="parquimetros.html" class="dashboard-card">
+        <div class="card-icon">🅿️</div>
+        <h3>Parquímetros &amp; Erros</h3>
+        <p>Cadastrar parquímetros e tipos de erro</p>
+        <span class="card-arrow">→</span>
+      </a>
+
+      <!-- Card Estoque -->
+      <a href="estoque.html" class="dashboard-card">
+        <div class="card-icon">📦</div>
+        <h3>Estoque de Peças</h3>
+        <p>Gerenciar peças e movimentações</p>
+        <span class="card-arrow">→</span>
+      </a>
+
+      <!-- Card Mapa (link externo) -->
+      <a href="https://estapar.olhovivo.online" target="_blank" rel="noopener noreferrer" class="dashboard-card external">
+        <div class="card-icon">🗺️</div>
+        <h3>Mapa dos Parquímetros</h3>
+        <p>Visualização no mapa (site externo)</p>
+        <span class="card-arrow">→</span>
+      </a>
+    </div>
+
+    <!-- Stats rápidos (opcional) -->
+    <section id="quickStats" class="quick-stats hidden">
+      <div class="stat-card">
+        <span class="stat-value" id="statTotal">0</span>
+        <span class="stat-label">Total Ocorrências</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-value" id="statAbertas">0</span>
+        <span class="stat-label">Em Aberto</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-value" id="statResolvidas">0</span>
+        <span class="stat-label">Resolvidas</span>
+      </div>
+    </section>
   </main>
 
   <script type="module">
-    import { requireAuth, setupGlobalAuthListener } from '/src/shared/authGuard.js'
-    import { signOut, getUser } from '/src/shared/supabaseClient.js'
+    import { requireAuth, getUserRole, setupGlobalAuthListener } from '/src/shared/authGuard.js'
+    import { signOut, getUser, getUserCidadeId, fetchRelatoriosStats } from '/src/shared/supabaseClient.js'
     import { showToast, setButtonLoading } from '/src/shared/ui.js'
 
-    // Protege a página - exige login
+    // Protege a página
     requireAuth('login.html')
-
-    // Listener global para logout automático
     setupGlobalAuthListener()
 
+    const userInfoEl = document.getElementById('userInfo')
     const btnLogout = document.getElementById('btnLogout')
 
-    btnLogout.addEventListener('click', async () => {
-      setButtonLoading(btnLogout, true, 'Sair')
-      const { error } = await signOut()
-      setButtonLoading(btnLogout, false, 'Sair do Sistema')
-
-      if (error) {
-        showToast('Erro ao sair: ' + error.message, 'error')
-      } else {
-        showToast('Sessão encerrada', 'info')
-        // Redirecionamento feito pelo listener global
+    async function init() {
+      // Carrega info do usuário
+      const user = await getUser()
+      if (user) {
+        const { data: profile } = await import('/src/shared/supabaseClient.js').then(m => m.getProfile())
+        if (profile?.data) {
+          const p = profile.data
+          userInfoEl.textContent = `${p.username} (${p.role})`
+          // Atualiza subtitle do dashboard
+          const subtitle = document.getElementById('dashboardSubtitle')
+          if (subtitle) {
+            const cidade = p.cidade_id ? 'Cidade vinculada' : 'Sem cidade vinculada'
+            const regional = p.regional_id ? ' | Regional vinculada' : ''
+            subtitle.textContent = `${cidade}${regional}`
+          }
+        }
       }
-    })
+
+      // Carrega stats rápidas
+      loadStats()
+
+      // Logout
+      btnLogout.addEventListener('click', async () => {
+        setButtonLoading(btnLogout, true, 'Sair')
+        const { error } = await signOut()
+        setButtonLoading(btnLogout, false, 'Sair')
+        if (error) showToast('Erro ao sair: ' + error.message, 'error')
+      })
+    }
+
+    async function loadStats() {
+      try {
+        const { data, error } = await fetchRelatoriosStats()
+        if (!error && data) {
+          document.getElementById('statTotal').textContent = data.total
+          document.getElementById('statAbertas').textContent = data.abertos
+          document.getElementById('statResolvidas').textContent = data.resolvidos
+          document.getElementById('quickStats').classList.remove('hidden')
+        }
+      } catch (e) {
+        console.log('Stats não disponíveis:', e)
+      }
+    }
+
+    init()
   </script>
 </body>
 </html>

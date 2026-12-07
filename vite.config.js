@@ -12,7 +12,9 @@ export default defineConfig({
         main: 'index.html',
         login: 'login.html',
         'enviar-relatorio': 'enviar-relatorio.html',
-        'ver-relatorios': 'ver-relatorios.html'
+        'ver-relatorios': 'ver-relatorios.html',
+        parquimetros: 'parquimetros.html',
+        estoque: 'estoque.html'
       }
     }
   },
