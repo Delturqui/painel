@@ -84,7 +84,7 @@
 
   <script type="module">
     import { requireAuth, getUserRole, setupGlobalAuthListener } from '/src/shared/authGuard.js'
-    import { signOut, getUser, getUserCidadeId, fetchRelatoriosStats } from '/src/shared/supabaseClient.js'
+    import { signOut, getUser, getUserCidadeId, fetchRelatoriosStats, getProfile } from '/src/shared/supabaseClient.js'
     import { showToast, setButtonLoading } from '/src/shared/ui.js'
 
     // Protege a página
@@ -98,7 +98,7 @@
       // Carrega info do usuário
       const user = await getUser()
       if (user) {
-        const { data: profile } = await import('/src/shared/supabaseClient.js').then(m => m.getProfile())
+        const { data: profile } = await getProfile()
         if (profile?.data) {
           const p = profile.data
           userInfoEl.textContent = `${p.username} (${p.role})`

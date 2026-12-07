@@ -21,7 +21,7 @@
         <div class="form-group">
           <label for="citySelect">Cidade *</label>
           <select id="citySelect" name="cidade_id" required aria-required="true">
-            <option value="">Selecione a cidade...</option>
+            <option value="" hidden selected>Selecione a cidade...</option>
           </select>
         </div>
 
@@ -45,7 +45,7 @@
 
   <script type="module">
     import { redirectIfAuthenticated } from '/src/shared/authGuard.js'
-    import { signIn, getEmailByUsername, fetchCidades } from '/src/shared/supabaseClient.js'
+    import { signIn, getEmailByUsername, fetchCidades, getProfile, signOut } from '/src/shared/supabaseClient.js'
     import { showToast, setButtonLoading, clearFieldErrors } from '/src/shared/ui.js'
 
     redirectIfAuthenticated('index.html')
@@ -117,9 +117,9 @@
         document.getElementById('password').focus()
       } else {
         // Verifica se a cidade do usuário bate com a selecionada
-        const { data: profile } = await import('/src/shared/supabaseClient.js').then(m => m.getProfile())
+        const { data: profile } = await getProfile()
         if (profile?.data && profile.data.cidade_id !== cidadeId) {
-          await import('/src/shared/supabaseClient.js').then(m => m.signOut())
+          await signOut()
           errorMessage.textContent = 'Este usuário não pertence à cidade selecionada.'
           errorMessage.style.display = 'block'
           return
