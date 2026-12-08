@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#007bff;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#0056b3;stop-opacity:1" />
+    </linearGradient>
+  </defs>
+  <!-- Background circle -->
+  <circle cx="256" cy="256" r="250" fill="url(#grad)"/>
+  <!-- Wrench icon -->
+  <path d="M380 132c-15 15-36 22-58 22s-43-7-58-22l-48-48c-15-15-22-36-22-58s7-43 22-58l48-48c15-15 36-22 58-22s43 7 58 22l48 48c15 15 22 36 22 58s-7 43-22 58l-48 48zm-80 80c-15 0-28 13-28 28s13 28 28 28 28-13 28-28-13-28-28-28zm0 80c-15 0-28 13-28 28s13 28 28 28 28-13 28-28-13-28-28-28z" fill="white"/>
+  <!-- Notification badge -->
+  <circle cx="400" cy="112" r="40" fill="#dc3545"/>
+  <text x="400" y="124" text-anchor="middle" fill="white" font-size="32" font-weight="bold">!</text>
+</svg>

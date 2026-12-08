@@ -1,4 +1,5 @@
 import { getSession, getUserRole, getUserCidadeId, onAuthStateChange } from './supabaseClient.js'
+import { initNotifications, cleanupNotifications } from './notifications.js'
 
 /**
  * Guards de autenticação e autorização
@@ -24,11 +25,19 @@ export async function redirectIfAuthenticated(to = 'index.html') {
   return null
 }
 
-// Listener global de logout
+// Listener global de auth (login/logout)
 export function setupGlobalAuthListener() {
-  onAuthStateChange((event, session) => {
-    if (event === 'SIGNED_OUT' && !window.location.pathname.endsWith('login.html')) {
-      window.location.href = 'login.html'
+  onAuthStateChange(async (event, session) => {
+    if (event === 'SIGNED_OUT') {
+      cleanupNotifications()
+      if (!window.location.pathname.endsWith('login.html')) {
+        window.location.href = 'login.html'
+      }
+    }
+
+    if (event === 'SIGNED_IN' && session) {
+      // Inicializa notificações para técnicos automaticamente
+      await initNotifications()
     }
   })
 }

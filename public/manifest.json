@@ -1,0 +1,36 @@
+{
+  "name": "Painel Manutenção",
+  "short_name": "Manutenção",
+  "description": "Sistema de manutenção de parquímetros com notificações em tempo real",
+  "start_url": "/index.html",
+  "display": "standalone",
+  "background_color": "#f4f4f9",
+  "theme_color": "#007bff",
+  "orientation": "portrait-primary",
+  "scope": "/",
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["business", "productivity"],
+  "shortcuts": [
+    {
+      "name": "Enviar Ocorrência",
+      "short_name": "Ocorrência",
+      "description": "Registrar nova ocorrência",
+      "url": "/enviar-relatorio.html",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Ver Ocorrências",
+      "short_name": "Ocorrências",
+      "description": "Visualizar ocorrências registradas",
+      "url": "/ver-relatorios.html",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

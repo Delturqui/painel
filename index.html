@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Painel da Manutenção</title>
   <link rel="stylesheet" href="/src/shared/styles.css">
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#007bff">
+  <link rel="apple-touch-icon" href="/icons/icon.svg">
 </head>
 <body class="has-topbar">
   <header class="top-bar">
@@ -13,6 +16,10 @@
     </div>
     <div class="top-bar-right">
       <span id="userInfo" class="user-info"></span>
+      <button id="btnNotifications" class="btn btn-sm btn-icon notification-btn" title="Notificações" hidden>
+        <span class="notification-icon">🔔</span>
+        <span id="notification-badge" class="notification-badge">0</span>
+      </button>
       <button id="btnLogout" class="btn btn-sm btn-outline">Sair</button>
     </div>
   </header>
