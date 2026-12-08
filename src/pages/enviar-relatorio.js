@@ -68,6 +68,15 @@ async function loadCidadeData(cidadeId) {
   await loadTiposErro(cidadeId)
 }
 
+// Mostra número e localização do parquímetro (sem ID)
+function renderParquimetroOption(parquimetro) {
+  return `${parquimetro.numero} — ${parquimetro.localizacao}`
+}
+
+function renderTipoErroOption(tipoErro) {
+  return `${tipoErro.codigo} — ${tipoErro.descricao}`
+}
+
 function clearCidadeData() {
   cidadeInfoEl.textContent = ''
   parquimetroSelect.innerHTML = '<option value="">Selecione a cidade...</option>'
@@ -77,20 +86,20 @@ function clearCidadeData() {
 async function loadParquimetros(cidadeId) {
   const { data, error } = await fetchParquimetros({ cidadeId, status: true })
   if (error) { showToast('Erro: ' + error.message, 'error'); return }
-  renderSelect(parquimetroSelect, data || [], 'Selecione o parquímetro...', 'numero', 'identificador', 'localizacao')
+  parquimetroSelect.innerHTML = '<option value="">Selecione o parquímetro...</option>'
+  ;(data || []).forEach(p => {
+    const opt = new Option(renderParquimetroOption(p), p.id)
+    parquimetroSelect.add(opt)
+  })
 }
 
 async function loadTiposErro(cidadeId) {
   const { data, error } = await fetchTiposErro({ cidadeId, status: true })
   if (error) { showToast('Erro: ' + error.message, 'error'); return }
-  renderSelect(tipoErroSelect, data || [], 'Selecione o tipo de erro...', 'codigo', 'descricao')
-}
-
-function renderSelect(el, items, placeholder, valField, ...labelFields) {
-  el.innerHTML = `<option value="">${placeholder}</option>`
-  items.forEach(i => {
-    const opt = new Option(labelFields.map(f => i[f]).filter(Boolean).join(' — '), i.id)
-    el.add(opt)
+  tipoErroSelect.innerHTML = '<option value="">Selecione o tipo de erro...</option>'
+  ;(data || []).forEach(e => {
+    const opt = new Option(renderTipoErroOption(e), e.id)
+    tipoErroSelect.add(opt)
   })
 }
 
