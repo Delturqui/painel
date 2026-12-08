@@ -170,7 +170,12 @@ function setupErroEvents() {
   const btnCancel = document.getElementById('btnCancelarErro')
   const btnNovo = document.getElementById('btnNovoErro')
 
-  btnNovo.onclick = () => openErroForm()
+  console.log('setupErroEvents:', { form, btnCancel, btnNovo })
+
+  if (!btnNovo) { console.error('btnNovoErro NÃO ENCONTRADO'); return }
+  if (!form) { console.error('formErro NÃO ENCONTRADO'); return }
+
+  btnNovo.onclick = () => { console.log('clicou Novo Erro'); openErroForm() }
   btnCancel.onclick = () => { form.reset(); form.querySelector('#erroId').value = ''; editingErroId = null; form.closest('.form-section').classList.add('hidden') }
 
   form.onsubmit = async (e) => {

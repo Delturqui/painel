@@ -127,7 +127,12 @@ function checkEstoqueBaixo(pecas) {
 }
 
 function setupEvents() {
-  btnNovaPeca.onclick = () => openPecaForm()
+  console.log('setupEvents:', { btnNovaPeca, btnCancelarPeca, btnVerMovimentacoes, pecaFormSection })
+
+  if (!btnNovaPeca) { console.error('btnNovaPeca NÃO ENCONTRADO'); return }
+  if (!pecaFormSection) { console.error('pecaFormSection NÃO ENCONTRADO'); return }
+
+  btnNovaPeca.onclick = () => { console.log('clicou Nova Peça'); openPecaForm() }
   btnCancelarPeca.onclick = () => { pecaFormSection.hidden = true; formPeca.reset(); pecaIdInput.value = ''; editingPecaId = null }
   btnVerMovimentacoes.onclick = async () => {
     const { data, error } = await fetchEstoqueMovimentacoes({ cidadeId: currentCidadeId, limit: 100 })
