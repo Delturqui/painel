@@ -29,9 +29,30 @@ async function init() {
   await loadParquimetros()
   await loadErros()
 
+  setupTabs()
   setupParquimetroEvents()
   setupErroEvents()
   btnLogout.onclick = async () => { await signOut(); window.location.href = 'login.html' }
+}
+
+function setupTabs() {
+  const tabBtns = document.querySelectorAll('.tab-btn')
+  const tabPanels = document.querySelectorAll('.tab-panel')
+
+  tabBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      const tab = btn.dataset.tab
+      tabBtns.forEach(b => { b.classList.remove('active'); b.setAttribute('aria-selected', 'false') })
+      tabPanels.forEach(p => p.classList.remove('active'))
+      btn.classList.add('active')
+      btn.setAttribute('aria-selected', 'true')
+      document.getElementById(`tab-${tab}`).classList.add('active')
+
+      // Esconde ambos formulários ao trocar de aba
+      document.getElementById('parquimetroFormSection').classList.add('hidden')
+      document.getElementById('erroFormSection').classList.add('hidden')
+    })
+  })
 }
 
 async function createCidadeSelector(tab) {
