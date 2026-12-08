@@ -61,7 +61,7 @@ form.addEventListener('submit', async (e) => {
     return
   }
 
-  // Login
+  // Login no Supabase Auth
   const { data, error } = await signIn(email, password)
   setButtonLoading(btnLogin, false)
 
@@ -69,34 +69,36 @@ form.addEventListener('submit', async (e) => {
     errorMessage.textContent = 'Usuário ou senha incorretos.'
     errorMessage.style.display = 'block'
     document.getElementById('password').focus()
-  } else {
-    // Verifica se a cidade do usuário bate com a selecionada
-    const { data: profile } = await getProfile()
-    const userRole = profile?.data?.role
-    const userCidadeId = profile?.data?.cidade_id
-    const isAdmin = userRole?.toLowerCase() === 'admin'
-
-    console.log('Login check:', { username, userRole, userCidadeId, selectedCidadeId: cidadeId, isAdmin, profile: profile?.data })
-
-    // Admin: pode logar em qualquer cidade (ignora verificação de cidade)
-    // Gerente/Técnico: DEVE pertencer à cidade selecionada
-    if (!isAdmin) {
-      if (!userCidadeId) {
-        await signOut()
-        errorMessage.textContent = 'Seu perfil não tem cidade definida. Contate o admin.'
-        errorMessage.style.display = 'block'
-        return
-      }
-      if (userCidadeId !== cidadeId) {
-        await signOut()
-        errorMessage.textContent = 'Este usuário não pertence à cidade selecionada.'
-        errorMessage.style.display = 'block'
-        return
-      }
-    }
-    // Admin: loga normal, usa a cidade selecionada no dropdown para a sessão
-
-    showToast('Login realizado!', 'success')
-    window.location.href = 'index.html'
+    return
   }
+
+  // LOGIN OK - Verifica cidade apenas para NÃO admins
+  const { data: profile } = await getProfile()
+  const userRole = profile?.data?.role?.toLowerCase()
+  const userCidadeId = profile?.data?.cidade_id
+  const isAdmin = userRole === 'admin'
+
+  console.log('Login:', { username, userRole, userCidadeId, selectedCidadeId: cidadeId, isAdmin })
+
+  // NÃO ADMIN: deve pertencer à cidade selecionada
+  if (!isAdmin) {
+    if (!userCidadeId) {
+      await signOut()
+      errorMessage.textContent = 'Seu perfil não tem cidade definida. Contate o admin.'
+      errorMessage.style.display = 'block'
+      return
+    }
+    if (userCidadeId !== cidadeId) {
+      await signOut()
+      errorMessage.textContent = 'Este usuário não pertence à cidade selecionada.'
+      errorMessage.style.display = 'block'
+      return
+    }
+  }
+
+  // ADMIN: entra em qualquer cidade (ignora verificação)
+  // TÉCNICO/GERENTE: só entra se cidade bater
+
+  showToast('Login realizado!', 'success')
+  window.location.href = 'index.html'
 })

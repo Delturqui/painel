@@ -1,8 +1,7 @@
 import { requireAuth, setupGlobalAuthListener } from '../shared/authGuard.js'
-import { signOut, getUser, getUserCidadeId, insertRelatorio, fetchParquimetros, fetchTiposErro, fetchCidadeById, getProfile, fetchCidades } from '../shared/supabaseClient.js'
-import { showToast, setButtonLoading, validateRequired, clearFieldErrors } from '../shared/ui.js'
+import { signOut, getUser, getProfile, insertRelatorio, fetchParquimetros, fetchTiposErro, fetchCidadeById, fetchCidades } from '../shared/supabaseClient.js'
+import { showToast, setButtonLoading, clearFieldErrors } from '../shared/ui.js'
 
-// Protege a página
 requireAuth('login.html')
 setupGlobalAuthListener()
 
@@ -19,7 +18,6 @@ let isAdmin = false
 let cidadeSelectEl = null
 
 async function init() {
-  // Carrega info do usuário e verifica role
   const user = await getUser()
   if (user) {
     const { data: profile } = await getProfile()
@@ -31,48 +29,28 @@ async function init() {
     }
   }
 
-  console.log('Init enviar-relatorio:', { isAdmin, currentCidadeId })
-
-  // Se admin, cria seletor de cidade (usa perfil como padrão, pode mudar)
   if (isAdmin) {
     await createCidadeSelector()
-    // Carrega parquímetros/erros da cidade do perfil (padrão)
+    // Carrega dados da cidade do perfil (padrão)
     if (currentCidadeId) {
-      const { data: cidade } = await fetchCidadeById(currentCidadeId)
-      if (cidade) {
-        cidadeInfoEl.textContent = `Cidade: ${cidade.nome}/${cidade.uf}`
-      }
-      await loadParquimetros()
-      await loadTiposErro()
+      await loadCidadeData(currentCidadeId)
     }
   } else {
-    // Técnico/gerente: usa sua cidade do perfil (não pode mudar)
+    // Técnico/Gerente: usa cidade do perfil (fixo)
     if (!currentCidadeId) {
-      showToast('Erro: cidade não definida no seu perfil. Contate o admin.', 'error')
+      showToast('Erro: cidade não definida no perfil. Contate o admin.', 'error')
       return
     }
-    // Carrega cidade info
-    const { data: cidade } = await fetchCidadeById(currentCidadeId)
-    if (cidade) {
-      cidadeInfoEl.textContent = `Cidade: ${cidade.nome}/${cidade.uf}`
-    }
-    // Carrega parquímetros e erros da cidade
-    await loadParquimetros()
-    await loadTiposErro()
+    await loadCidadeData(currentCidadeId)
   }
 
-  // Event listeners
   form.addEventListener('submit', handleSubmit)
   setupLogout()
 }
 
 async function createCidadeSelector() {
-  // Cria select de cidade para admin
   const { data: cidades, error } = await fetchCidades({ ativas: true })
-  if (error || !cidades?.length) {
-    showToast('Erro ao carregar cidades', 'error')
-    return
-  }
+  if (error || !cidades?.length) return
 
   cidadeSelectEl = document.createElement('select')
   cidadeSelectEl.id = 'adminCidadeSelect'
@@ -82,37 +60,39 @@ async function createCidadeSelector() {
     const opt = document.createElement('option')
     opt.value = c.id
     opt.textContent = `${c.nome}/${c.uf}`
-    if (c.id === currentCidadeId) opt.selected = true // Pré-seleciona cidade do perfil
+    if (c.id === currentCidadeId) opt.selected = true
     cidadeSelectEl.appendChild(opt)
   })
 
-  // Insere antes do cidadeInfo
   cidadeInfoEl.parentNode.insertBefore(cidadeSelectEl, cidadeInfoEl)
 
-  // Event: quando admin troca a cidade
   cidadeSelectEl.addEventListener('change', async () => {
     currentCidadeId = cidadeSelectEl.value
     if (currentCidadeId) {
-      const cidade = cidades.find(c => c.id === currentCidadeId)
-      if (cidade) {
-        cidadeInfoEl.textContent = `Cidade: ${cidade.nome}/${cidade.uf}`
-      }
-      await loadParquimetros()
-      await loadTiposErro()
+      await loadCidadeData(currentCidadeId)
     } else {
-      cidadeInfoEl.textContent = ''
-      parquimetroSelect.innerHTML = '<option value="">Selecione a cidade...</option>'
-      tipoErroSelect.innerHTML = '<option value="">Selecione a cidade...</option>'
+      clearCidadeData()
     }
   })
 }
 
-async function loadParquimetros() {
-  if (!currentCidadeId) {
-    parquimetroSelect.innerHTML = '<option value="">Selecione a cidade primeiro...</option>'
-    return
+async function loadCidadeData(cidadeId) {
+  const { data: cidade } = await fetchCidadeById(cidadeId)
+  if (cidade) {
+    cidadeInfoEl.textContent = `Cidade: ${cidade.nome}/${cidade.uf}`
   }
-  const { data, error } = await fetchParquimetros({ cidadeId: currentCidadeId, status: true })
+  await loadParquimetros(cidadeId)
+  await loadTiposErro(cidadeId)
+}
+
+function clearCidadeData() {
+  cidadeInfoEl.textContent = ''
+  parquimetroSelect.innerHTML = '<option value="">Selecione a cidade...</option>'
+  tipoErroSelect.innerHTML = '<option value="">Selecione a cidade...</option>'
+}
+
+async function loadParquimetros(cidadeId) {
+  const { data, error } = await fetchParquimetros({ cidadeId, status: true })
   if (error) {
     showToast('Erro ao carregar parquímetros: ' + error.message, 'error')
     parquimetroSelect.innerHTML = '<option value="">Erro ao carregar</option>'
@@ -121,12 +101,8 @@ async function loadParquimetros() {
   renderSelect(parquimetroSelect, data || [], 'Selecione o parquímetro...', 'numero', 'identificador', 'localizacao')
 }
 
-async function loadTiposErro() {
-  if (!currentCidadeId) {
-    tipoErroSelect.innerHTML = '<option value="">Selecione a cidade primeiro...</option>'
-    return
-  }
-  const { data, error } = await fetchTiposErro({ cidadeId: currentCidadeId, status: true })
+async function loadTiposErro(cidadeId) {
+  const { data, error } = await fetchTiposErro({ cidadeId, status: true })
   if (error) {
     showToast('Erro ao carregar tipos de erro: ' + error.message, 'error')
     tipoErroSelect.innerHTML = '<option value="">Erro ao carregar</option>'
@@ -179,13 +155,10 @@ async function handleSubmit(e) {
   } else {
     showToast('Ocorrência enviada com sucesso!', 'success')
     form.reset()
-    // Reset city selector for admin
     if (isAdmin && cidadeSelectEl) {
       cidadeSelectEl.value = ''
       currentCidadeId = null
-      cidadeInfoEl.style.display = 'none'
-      parquimetroSelect.innerHTML = '<option value="">Selecione a cidade primeiro...</option>'
-      tipoErroSelect.innerHTML = '<option value="">Selecione a cidade primeiro...</option>'
+      clearCidadeData()
     }
     setTimeout(() => window.location.href = 'ver-relatorios.html', 1200)
   }
