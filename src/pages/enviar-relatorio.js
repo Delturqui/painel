@@ -50,6 +50,7 @@ async function init() {
 
 async function createCidadeSelector() {
   const { data: cidades, error } = await fetchCidades({ ativas: true })
+  console.log('createCidadeSelector:', { cidades, error, currentCidadeId })
   if (error || !cidades?.length) return
 
   cidadeSelectEl = document.createElement('select')
@@ -67,6 +68,7 @@ async function createCidadeSelector() {
   cidadeInfoEl.parentNode.insertBefore(cidadeSelectEl, cidadeInfoEl)
 
   cidadeSelectEl.addEventListener('change', async () => {
+    console.log('Cidade selector changed:', { selectedValue: cidadeSelectEl.value, currentCidadeId })
     currentCidadeId = cidadeSelectEl.value
     if (currentCidadeId) {
       await loadCidadeData(currentCidadeId)
@@ -92,7 +94,9 @@ function clearCidadeData() {
 }
 
 async function loadParquimetros(cidadeId) {
+  console.log('loadParquimetros called with:', { cidadeId, isAdmin, currentCidadeId })
   const { data, error } = await fetchParquimetros({ cidadeId, status: true })
+  console.log('fetchParquimetros result:', { data, error, cidadeId })
   if (error) {
     showToast('Erro ao carregar parquímetros: ' + error.message, 'error')
     parquimetroSelect.innerHTML = '<option value="">Erro ao carregar</option>'
@@ -102,7 +106,9 @@ async function loadParquimetros(cidadeId) {
 }
 
 async function loadTiposErro(cidadeId) {
+  console.log('loadTiposErro called with:', { cidadeId, isAdmin, currentCidadeId })
   const { data, error } = await fetchTiposErro({ cidadeId, status: true })
+  console.log('fetchTiposErro result:', { data, error, cidadeId })
   if (error) {
     showToast('Erro ao carregar tipos de erro: ' + error.message, 'error')
     tipoErroSelect.innerHTML = '<option value="">Erro ao carregar</option>'
@@ -129,6 +135,8 @@ async function handleSubmit(e) {
   const formData = new FormData(form)
   const parquimetroId = formData.get('parquimetro_id')
   const tipoErroId = formData.get('tipo_erro_id')
+
+  console.log('handleSubmit:', { currentCidadeId, parquimetroId, tipoErroId, isAdmin })
 
   if (!currentCidadeId) {
     showToast('Selecione a cidade', 'warning')
