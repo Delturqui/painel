@@ -45,8 +45,9 @@ const btnConfirmarAjuste = document.getElementById('btnConfirmarAjuste')
 // Inicialização
 async function init() {
   // Admin não precisa de cidade_id
-  const { data: profile } = await getProfile()
-  isAdmin = profile?.data?.role === 'admin'
+  const { data: profile, error } = await getProfile()
+  console.log('Estoque init profile:', { profile, error })
+  isAdmin = profile?.role === 'admin'
 
   if (!isAdmin) {
     currentCidadeId = await getUserCidadeId()
@@ -58,8 +59,8 @@ async function init() {
 
   // Carrega info do usuário
   const user = await getUser()
-  if (user && profile?.data) {
-    userInfoEl.textContent = `${profile.data.username} (${profile.data.role})`
+  if (user && profile && !error) {
+    userInfoEl.textContent = `${profile.username} (${profile.role})`
   }
 
   await loadEstoque()

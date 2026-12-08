@@ -14,17 +14,17 @@ async function init() {
   const user = await getUser()
   let currentCidadeId = null
   if (user) {
-    const { data: profile } = await getProfile()
-    if (profile?.data) {
-      const p = profile.data
-      userInfoEl.textContent = `${p.username} (${p.role})`
-      currentCidadeId = p.cidade_id
+    const { data: profile, error } = await getProfile()
+    console.log('Index profile:', { profile, error })
+    if (profile && !error) {
+      userInfoEl.textContent = `${profile.username} (${profile.role})`
+      currentCidadeId = profile.cidade_id
       // Atualiza subtitle do dashboard
       const subtitle = document.getElementById('dashboardSubtitle')
       if (subtitle) {
-        const isAdmin = p.role === 'admin'
-        const cidade = p.cidade_id ? 'Cidade vinculada' : (isAdmin ? 'Admin (todas as cidades)' : 'Sem cidade vinculada')
-        const regional = p.regional_id ? ' | Regional vinculada' : ''
+        const isAdmin = profile.role === 'admin'
+        const cidade = profile.cidade_id ? 'Cidade vinculada' : (isAdmin ? 'Admin (todas as cidades)' : 'Sem cidade vinculada')
+        const regional = profile.regional_id ? ' | Regional vinculada' : ''
         subtitle.textContent = `${cidade}${regional}`
       }
     }

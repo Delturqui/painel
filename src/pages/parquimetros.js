@@ -47,8 +47,9 @@ const emptyErros = document.getElementById('emptyErros')
 // Inicialização
 async function init() {
   // Admin não precisa de cidade_id - pega do perfil se não for admin
-  const { data: profile } = await getProfile()
-  isAdmin = profile?.data?.role === 'admin'
+  const { data: profile, error } = await getProfile()
+  console.log('Parquimetros init profile:', { profile, error })
+  isAdmin = profile?.role === 'admin'
 
   if (!isAdmin) {
     currentCidadeId = await getUserCidadeId()
@@ -60,12 +61,8 @@ async function init() {
 
   // Carrega info do usuário
   const user = await getUser()
-  if (user) {
-    const { data: profile } = await getProfile()
-    if (profile?.data) {
-      const p = profile.data
-      userInfoEl.textContent = `${p.username} (${p.role})`
-    }
+  if (user && profile && !error) {
+    userInfoEl.textContent = `${profile.username} (${profile.role})`
   }
 
   // Carrega dados (se admin, carrega todos; senão filtra por cidade)

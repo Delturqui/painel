@@ -20,12 +20,12 @@ let cidadeSelectEl = null
 async function init() {
   const user = await getUser()
   if (user) {
-    const { data: profile } = await getProfile()
-    if (profile?.data) {
-      const p = profile.data
-      userInfoEl.textContent = `${p.username} (${p.role})`
-      isAdmin = p.role === 'admin'
-      currentCidadeId = p.cidade_id
+    const { data: profile, error } = await getProfile()
+    console.log('Enviar relatório profile:', { profile, error })
+    if (profile && !error) {
+      userInfoEl.textContent = `${profile.username} (${profile.role})`
+      isAdmin = profile.role === 'admin'
+      currentCidadeId = profile.cidade_id
     }
   }
 

@@ -73,12 +73,22 @@ form.addEventListener('submit', async (e) => {
   }
 
   // LOGIN OK - Verifica cidade apenas para NÃO admins
-  const { data: profile } = await getProfile()
-  const userRole = profile?.data?.role?.toLowerCase()
-  const userCidadeId = profile?.data?.cidade_id
+  const { data: profile, error: profileError } = await getProfile()
+
+  console.log('Profile response:', { profile, profileError })
+
+  if (profileError || !profile) {
+    await signOut()
+    errorMessage.textContent = 'Erro ao carregar perfil: ' + (profileError?.message || 'perfil não encontrado')
+    errorMessage.style.display = 'block'
+    return
+  }
+
+  const userRole = profile.role?.toLowerCase()
+  const userCidadeId = profile.cidade_id
   const isAdmin = userRole === 'admin'
 
-  console.log('Login:', { username, userRole, userCidadeId, selectedCidadeId: cidadeId, isAdmin })
+  console.log('Login check:', { username, userRole, userCidadeId, selectedCidadeId: cidadeId, isAdmin, profile })
 
   // NÃO ADMIN: deve pertencer à cidade selecionada
   if (!isAdmin) {
