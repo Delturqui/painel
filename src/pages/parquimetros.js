@@ -136,13 +136,25 @@ function setupParquimetroEvents() {
     else { showToast(editingParquimetroId ? 'Atualizado!' : 'Criado!', 'success'); form.reset(); editingParquimetroId = null; form.closest('.form-section').classList.add('hidden'); await loadParquimetros() }
   }
 
-  window.editParquimetro = (id, numero, identificador, localizacao, ativo) => {
-    editingParquimetroId = id
-    form.querySelector('#parquimetroId').value = id
-    document.getElementById('pNumero').value = numero
-    document.getElementById('pIdentificador').value = identificador
-    document.getElementById('pLocalizacao').value = localizacao
+  function openParquimetroForm(data = null) {
     form.closest('.form-section').classList.remove('hidden')
+    if (data) {
+      editingParquimetroId = data.id
+      form.querySelector('#parquimetroId').value = data.id
+      document.getElementById('pNumero').value = data.numero
+      document.getElementById('pIdentificador').value = data.identificador
+      document.getElementById('pLocalizacao').value = data.localizacao
+    } else {
+      editingParquimetroId = null
+      form.querySelector('#parquimetroId').value = ''
+      form.reset()
+    }
+    document.getElementById('pNumero').focus()
+  }
+  window.openParquimetroForm = openParquimetroForm
+
+  window.editParquimetro = (id, numero, identificador, localizacao, ativo) => {
+    openParquimetroForm({ id, numero, identificador, localizacao, ativo })
   }
 
   window.deleteParquimetro = async (id) => {
@@ -180,12 +192,24 @@ function setupErroEvents() {
     else { showToast(editingErroId ? 'Atualizado!' : 'Criado!', 'success'); form.reset(); editingErroId = null; form.closest('.form-section').classList.add('hidden'); await loadErros() }
   }
 
-  window.editErro = (id, codigo, descricao, ativo) => {
-    editingErroId = id
-    form.querySelector('#erroId').value = id
-    document.getElementById('eCodigo').value = codigo
-    document.getElementById('eDescricao').value = descricao
+  function openErroForm(data = null) {
     form.closest('.form-section').classList.remove('hidden')
+    if (data) {
+      editingErroId = data.id
+      form.querySelector('#erroId').value = data.id
+      document.getElementById('eCodigo').value = data.codigo
+      document.getElementById('eDescricao').value = data.descricao
+    } else {
+      editingErroId = null
+      form.querySelector('#erroId').value = ''
+      form.reset()
+    }
+    document.getElementById('eCodigo').focus()
+  }
+  window.openErroForm = openErroForm
+
+  window.editErro = (id, codigo, descricao, ativo) => {
+    openErroForm({ id, codigo, descricao, ativo })
   }
 
   window.deleteErro = async (id) => {

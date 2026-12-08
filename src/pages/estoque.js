@@ -199,6 +199,7 @@ function openPecaForm(id = null, nome = '', identificador = '', quantidade = 0, 
   document.getElementById('pecaNome').focus()
   pecaFormSection.scrollIntoView({ behavior: 'smooth' })
 }
+window.openPecaForm = openPecaForm
 
 function openAjusteModal(id, nome, identificador, qtdAtual) {
   ajustandoPecaId = id
@@ -208,6 +209,7 @@ function openAjusteModal(id, nome, identificador, qtdAtual) {
   ajusteObservacao.value = ''
   modalAjuste.hidden = false
 }
+window.openAjusteModal = openAjusteModal
 
 function openMovimentacoesPeca(id, nome, identificador) {
   fetchEstoqueMovimentacoes({ pecaId: id, limit: 50 }).then(({ data: movs, error }) => {
@@ -216,6 +218,7 @@ function openMovimentacoesPeca(id, nome, identificador) {
     modalMovimentacoes.hidden = false
   })
 }
+window.openMovimentacoesPeca = openMovimentacoesPeca
 
 function renderMovimentacoes(movs, pecaNome = null, pecaId = null) {
   document.getElementById('modalMovTitle').textContent = pecaNome ? `Movimentações: ${pecaNome} (${pecaId})` : 'Todas as Movimentações'
