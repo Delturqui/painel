@@ -3,7 +3,7 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   root: '.',
   publicDir: 'public',
-  base: './', // IMPORTANTE: paths relativos para funcionar na Vercel/qualquer host
+  base: './',
   build: {
     outDir: 'dist',
     sourcemap: true,

@@ -60,7 +60,7 @@
       <a href="https://www.estaparonline.com.br/ParkManager/Parquimetro/Monitorar" target="_blank" rel="noopener noreferrer" class="dashboard-card external">
         <div class="card-icon">🗺️</div>
         <h3>Mapa dos Parquímetros</h3>
-        <p>Visualização no mapa (site externo)</p>
+        <p>Visualização no mapa</p>
         <span class="card-arrow">→</span>
       </a>
     </div>
@@ -80,66 +80,14 @@
         <span class="stat-label">Resolvidas</span>
       </div>
     </section>
+
+    <!-- Parquímetros da Cidade -->
+    <section id="parquimetrosSection" class="parquimetros-section hidden">
+      <h2>Parquímetros da Cidade</h2>
+      <div id="parquimetrosList" class="parquimetros-grid"></div>
+    </section>
   </main>
 
-  <script type="module">
-    import { requireAuth, getUserRole, setupGlobalAuthListener } from '/src/shared/authGuard.js'
-    import { signOut, getUser, getUserCidadeId, fetchRelatoriosStats, getProfile } from '/src/shared/supabaseClient.js'
-    import { showToast, setButtonLoading } from '/src/shared/ui.js'
-
-    // Protege a página
-    requireAuth('login.html')
-    setupGlobalAuthListener()
-
-    const userInfoEl = document.getElementById('userInfo')
-    const btnLogout = document.getElementById('btnLogout')
-
-    async function init() {
-      // Carrega info do usuário
-      const user = await getUser()
-      if (user) {
-        const { data: profile } = await getProfile()
-        if (profile?.data) {
-          const p = profile.data
-          userInfoEl.textContent = `${p.username} (${p.role})`
-          // Atualiza subtitle do dashboard
-          const subtitle = document.getElementById('dashboardSubtitle')
-          if (subtitle) {
-            const isAdmin = p.role === 'admin'
-            const cidade = p.cidade_id ? 'Cidade vinculada' : (isAdmin ? 'Admin (todas as cidades)' : 'Sem cidade vinculada')
-            const regional = p.regional_id ? ' | Regional vinculada' : ''
-            subtitle.textContent = `${cidade}${regional}`
-          }
-        }
-      }
-
-      // Carrega stats rápidas
-      loadStats()
-
-      // Logout
-      btnLogout.addEventListener('click', async () => {
-        setButtonLoading(btnLogout, true, 'Sair')
-        const { error } = await signOut()
-        setButtonLoading(btnLogout, false, 'Sair')
-        if (error) showToast('Erro ao sair: ' + error.message, 'error')
-      })
-    }
-
-    async function loadStats() {
-      try {
-        const { data, error } = await fetchRelatoriosStats()
-        if (!error && data) {
-          document.getElementById('statTotal').textContent = data.total
-          document.getElementById('statAbertas').textContent = data.abertos
-          document.getElementById('statResolvidas').textContent = data.resolvidos
-          document.getElementById('quickStats').classList.remove('hidden')
-        }
-      } catch (e) {
-        console.log('Stats não disponíveis:', e)
-      }
-    }
-
-    init()
-  </script>
+  <script type="module" src="/src/pages/index.js"></script>
 </body>
 </html>
