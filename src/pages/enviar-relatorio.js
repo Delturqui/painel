@@ -31,13 +31,18 @@ async function init() {
     }
   }
 
-  // Se admin, cria seletor de cidade
+  console.log('Init enviar-relatorio:', { isAdmin, currentCidadeId })
+
+  // Se admin, cria seletor de cidade (OBRIGATÓRIO selecionar)
   if (isAdmin) {
     await createCidadeSelector()
+    // Admin NÃO carrega parquímetros/erros até selecionar cidade
+    parquimetroSelect.innerHTML = '<option value="">Selecione a cidade primeiro...</option>'
+    tipoErroSelect.innerHTML = '<option value="">Selecione a cidade primeiro...</option>'
   } else {
-    // Técnico/gerente: usa sua cidade
+    // Técnico/gerente: usa sua cidade do perfil
     if (!currentCidadeId) {
-      showToast('Erro: cidade não definida no perfil', 'error')
+      showToast('Erro: cidade não definida no seu perfil. Contate o admin.', 'error')
       return
     }
     // Carrega cidade info

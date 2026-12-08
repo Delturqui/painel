@@ -30,10 +30,10 @@ async function init() {
     }
   }
 
-  // Carrega stats rápidas
+  // Carrega stats rápidas (RLS filtra automaticamente)
   loadStats()
 
-  // Carrega parquímetros da cidade
+  // Carrega parquímetros da cidade (se tiver cidade no perfil)
   if (currentCidadeId) {
     loadParquimetros(currentCidadeId)
   }

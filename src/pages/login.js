@@ -72,14 +72,29 @@ form.addEventListener('submit', async (e) => {
   } else {
     // Verifica se a cidade do usuário bate com a selecionada
     const { data: profile } = await getProfile()
-    // Admin ignora verificação de cidade (pode acessar qualquer uma)
-    const isAdmin = profile?.data?.role === 'admin'
-    if (profile?.data && !isAdmin && profile.data.cidade_id !== cidadeId) {
-      await signOut()
-      errorMessage.textContent = 'Este usuário não pertence à cidade selecionada.'
-      errorMessage.style.display = 'block'
-      return
+    const userRole = profile?.data?.role
+    const userCidadeId = profile?.data?.cidade_id
+    const isAdmin = userRole === 'admin'
+
+    console.log('Login check:', { username, userRole, userCidadeId, selectedCidadeId: cidadeId, isAdmin })
+
+    // Admin: pode logar em qualquer cidade (ignora verificação)
+    // Gerente/Técnico: DEVE pertencer à cidade selecionada
+    if (!isAdmin) {
+      if (!userCidadeId) {
+        await signOut()
+        errorMessage.textContent = 'Seu perfil não tem cidade definida. Contate o admin.'
+        errorMessage.style.display = 'block'
+        return
+      }
+      if (userCidadeId !== cidadeId) {
+        await signOut()
+        errorMessage.textContent = 'Este usuário não pertence à cidade selecionada.'
+        errorMessage.style.display = 'block'
+        return
+      }
     }
+
     showToast('Login realizado!', 'success')
     window.location.href = 'index.html'
   }
