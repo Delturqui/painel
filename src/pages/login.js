@@ -74,9 +74,9 @@ form.addEventListener('submit', async (e) => {
     const { data: profile } = await getProfile()
     const userRole = profile?.data?.role
     const userCidadeId = profile?.data?.cidade_id
-    const isAdmin = userRole === 'admin'
+    const isAdmin = userRole?.toLowerCase() === 'admin'
 
-    console.log('Login check:', { username, userRole, userCidadeId, selectedCidadeId: cidadeId, isAdmin })
+    console.log('Login check:', { username, userRole, userCidadeId, selectedCidadeId: cidadeId, isAdmin, profile: profile?.data })
 
     // Admin: pode logar em qualquer cidade (ignora verificação de cidade)
     // Gerente/Técnico: DEVE pertencer à cidade selecionada
