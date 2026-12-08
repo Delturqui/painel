@@ -1,41 +1,34 @@
+// src/shared/supabaseClient.js
 import { createClient } from '@supabase/supabase-js'
 
-const url = import.meta.env.VITE_SUPABASE_URL
-const key = import.meta.env.VITE_SUPABASE_ANON_KEY
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
+const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
+export const supabase = createClient(supabaseUrl, supabaseAnonKey)
 
-if (!url || !key) {
-  throw new Error(
-    '❌ Variáveis VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY obrigatórias.\n' +
-    'Copie .env.example para .env e preencha com credenciais do Supabase.'
-  )
+// ============================================
+// AUTH
+// ============================================
+export async function getUser() {
+  const { data: { user } } = await supabase.auth.getUser()
+  return user
 }
-
-export const supabase = createClient(url, key, {
-  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
-})
-
-// ============================================
-// HELPERS DE AUTENTICAÇÃO
-// ============================================
 
 export async function getSession() {
   const { data: { session } } = await supabase.auth.getSession()
   return session
 }
 
-export async function getUser() {
-  const { data: { user } } = await supabase.auth.getUser()
-  return user
-}
-
 export async function signIn(email, password) {
-  const { data, error } = await supabase.auth.signInWithPassword({ email, password })
-  return { data, error }
+  return await supabase.auth.signInWithPassword({ email, password })
 }
 
 export async function signOut() {
-  const { error } = await supabase.auth.signOut()
-  return { error }
+  return await supabase.auth.signOut()
+}
+
+export async function getEmailByUsername(username) {
+  const { data, error } = await supabase.rpc('get_email_by_username', { p_username: username })
+  return { data, error }
 }
 
 export function onAuthStateChange(callback) {
@@ -43,12 +36,11 @@ export function onAuthStateChange(callback) {
 }
 
 // ============================================
-// HELPERS DE PERFIL / ROLE / CIDADE
+// PROFILE / ROLE / CIDADE
 // ============================================
-
 export async function getProfile() {
   const user = await getUser()
-  if (!user) return { data: null, error: null }
+  if (!user) return { data: null, error: { message: 'Não autenticado' } }
   const { data, error } = await supabase
     .from('profiles')
     .select('*')
@@ -72,49 +64,27 @@ export async function getUserRegionalId() {
   return data?.regional_id ?? null
 }
 
-export async function getUserCidade() {
-  const cidadeId = await getUserCidadeId()
-  if (!cidadeId) return { data: null, error: null }
-  const { data, error } = await supabase
-    .from('cidades')
-    .select('*')
-    .eq('id', cidadeId)
-    .single()
-  return { data, error }
-}
-
 // ============================================
 // CIDADES
 // ============================================
-
-export async function fetchCidades() {
-  const { data, error } = await supabase
-    .from('cidades')
-    .select('*')
-    .eq('ativa', true)
-    .order('nome')
-  return { data, error }
+export async function fetchCidades({ ativas = true } = {}) {
+  let query = supabase.from('cidades').select('*').order('nome')
+  if (ativas) query = query.eq('ativa', true)
+  return await query
 }
 
 export async function fetchCidadeById(id) {
-  const { data, error } = await supabase
-    .from('cidades')
-    .select('*')
-    .eq('id', id)
-    .single()
-  return { data, error }
+  return await supabase.from('cidades').select('*').eq('id', id).single()
 }
 
 // ============================================
 // PARQUÍMETROS
 // ============================================
-
-export async function fetchParquimetros({ cidadeId, status } = {}) {
+export async function fetchParquimetros({ cidadeId, status = true } = {}) {
   let query = supabase.from('parquimetros').select('*').order('numero')
   if (cidadeId) query = query.eq('cidade_id', cidadeId)
   if (status !== undefined) query = query.eq('ativo', status)
-  const { data, error } = await query
-  return { data, error }
+  return await query
 }
 
 export async function createParquimetro({ cidadeId, numero, identificador, localizacao }) {
@@ -127,34 +97,21 @@ export async function createParquimetro({ cidadeId, numero, identificador, local
 }
 
 export async function updateParquimetro(id, updates) {
-  const { data, error } = await supabase
-    .from('parquimetros')
-    .update({ ...updates, updated_at: new Date().toISOString() })
-    .eq('id', id)
-    .select()
-    .single()
-  return { data, error }
+  return await supabase.from('parquimetros').update({ ...updates, updated_at: new Date().toISOString() }).eq('id', id).select().single()
 }
 
 export async function deleteParquimetro(id) {
-  const { error } = await supabase.from('parquimetros').delete().eq('id', id)
-  return { error }
-}
-
-export async function toggleParquimetroAtivo(id, ativo) {
-  return updateParquimetro(id, { ativo })
+  return await supabase.from('parquimetros').delete().eq('id', id)
 }
 
 // ============================================
-// TIPOS DE ERRO
+// TIPOS ERRO
 // ============================================
-
-export async function fetchTiposErro({ cidadeId, status } = {}) {
+export async function fetchTiposErro({ cidadeId, status = true } = {}) {
   let query = supabase.from('tipos_erro').select('*').order('codigo')
   if (cidadeId) query = query.eq('cidade_id', cidadeId)
   if (status !== undefined) query = query.eq('ativo', status)
-  const { data, error } = await query
-  return { data, error }
+  return await query
 }
 
 export async function createTipoErro({ cidadeId, codigo, descricao }) {
@@ -167,150 +124,76 @@ export async function createTipoErro({ cidadeId, codigo, descricao }) {
 }
 
 export async function updateTipoErro(id, updates) {
-  const { data, error } = await supabase
-    .from('tipos_erro')
-    .update({ ...updates, updated_at: new Date().toISOString() })
-    .eq('id', id)
-    .select()
-    .single()
-  return { data, error }
+  return await supabase.from('tipos_erro').update({ ...updates, updated_at: new Date().toISOString() }).eq('id', id).select().single()
 }
 
 export async function deleteTipoErro(id) {
-  const { error } = await supabase.from('tipos_erro').delete().eq('id', id)
-  return { error }
-}
-
-export async function toggleTipoErroAtivo(id, ativo) {
-  return updateTipoErro(id, { ativo })
+  return await supabase.from('tipos_erro').delete().eq('id', id)
 }
 
 // ============================================
-// ESTOQUE DE PEÇAS
+// ESTOQUE
 // ============================================
-
-export async function fetchEstoque({ cidadeId, status, apenasBaixo } = {}) {
-  let query = supabase
-    .from('estoque_pecas')
-    .select('*')
-    .order('nome')
+export async function fetchEstoque({ cidadeId } = {}) {
+  let query = supabase.from('estoque_pecas').select('*').order('nome')
   if (cidadeId) query = query.eq('cidade_id', cidadeId)
-  if (status !== undefined) query = query.eq('ativo', status)
-  const { data, error } = await query
-  let result = data ?? []
-  if (apenasBaixo) {
-    result = result.filter(p => p.quantidade <= p.estoque_minimo)
-  }
-  return { data: result, error }
+  return await query
 }
 
-export async function createPecaEstoque({ cidadeId, nome, identificador, quantidade = 0, unidade = 'un', estoqueMinimo = 0, localizacaoEstoque }) {
+export async function createPecaEstoque({ cidadeId, nome, identificador, quantidade = 0, estoqueMinimo = 0 }) {
   const { data, error } = await supabase
     .from('estoque_pecas')
-    .insert([{ cidade_id: cidadeId, nome, identificador, quantidade, unidade, estoque_minimo: estoqueMinimo, localizacao_estoque: localizacaoEstoque }])
+    .insert([{ cidade_id: cidadeId, nome, identificador, quantidade, estoque_minimo: estoqueMinimo }])
     .select()
     .single()
   return { data, error }
 }
 
 export async function updatePecaEstoque(id, updates) {
-  const { data, error } = await supabase
-    .from('estoque_pecas')
-    .update({ ...updates, updated_at: new Date().toISOString() })
-    .eq('id', id)
-    .select()
-    .single()
-  return { data, error }
+  return await supabase.from('estoque_pecas').update({ ...updates, updated_at: new Date().toISOString() }).eq('id', id).select().single()
 }
 
 export async function deletePecaEstoque(id) {
-  const { error } = await supabase.from('estoque_pecas').delete().eq('id', id)
-  return { error }
+  return await supabase.from('estoque_pecas').delete().eq('id', id)
 }
 
-export async function adjustEstoqueQuantidade(pecaId, delta, userId, observacao = '') {
-  // Busca peça atual
-  const { data: peca, error: fetchError } = await supabase
-    .from('estoque_pecas')
-    .select('quantidade, cidade_id')
-    .eq('id', pecaId)
-    .single()
-  if (fetchError) return { data: null, error: fetchError }
-
-  const quantidadeAnterior = peca.quantidade
-  const quantidadeNova = Math.max(0, quantidadeAnterior + delta)
-  const tipo = delta > 0 ? 'entrada' : delta < 0 ? 'saida' : 'ajuste'
-
-  // Atualiza peça e registra movimento em transação (via RPC ou duas chamadas)
-  const { data, error } = await supabase
-    .from('estoque_pecas')
-    .update({ quantidade: quantidadeNova, updated_at: new Date().toISOString() })
-    .eq('id', pecaId)
-    .select()
-    .single()
-
-  if (!error) {
-    await supabase.from('estoque_movimentacoes').insert([{
-      cidade_id: peca.cidade_id,
-      peca_id: pecaId,
-      user_id: userId,
-      tipo,
-      quantidade: delta,
-      quantidade_anterior: quantidadeAnterior,
-      quantidade_nova: quantidadeNova,
-      observacao
-    }])
-  }
-
-  return { data, error }
+export async function adjustEstoqueQuantidade(pecaId, delta, userId, observacao) {
+  const { data: peca } = await supabase.from('estoque_pecas').select('*').eq('id', pecaId).single()
+  if (!peca) return { data: null, error: { message: 'Peça não encontrada' } }
+  const nova = peca.quantidade + delta
+  if (nova < 0) return { data: null, error: { message: 'Quantidade não pode ser negativa' } }
+  const { error: upErr } = await supabase.from('estoque_pecas').update({ quantidade: nova }).eq('id', pecaId)
+  if (upErr) return { data: null, error: upErr }
+  const { error: movErr } = await supabase.from('estoque_movimentacoes').insert([{
+    cidade_id: peca.cidade_id, peca_id: peca.id, user_id: userId,
+    tipo: delta > 0 ? 'entrada' : 'saida', quantidade: delta,
+    quantidade_anterior: peca.quantidade, quantidade_nova: nova, observacao
+  }])
+  return { data: { ...peca, quantidade: nova }, error: movErr }
 }
 
-export async function fetchEstoqueMovimentacoes({ pecaId, cidadeId, limit = 50 } = {}) {
-  let query = supabase
-    .from('estoque_movimentacoes')
-    .select(`
-      *,
-      peca:estoque_pecas(nome, identificador),
-      user:profiles(username)
-    `)
-    .order('created_at', { ascending: false })
-    .limit(limit)
-  if (pecaId) query = query.eq('peca_id', pecaId)
+export async function fetchEstoqueMovimentacoes({ cidadeId, pecaId, limit = 50 } = {}) {
+  let query = supabase.from('estoque_movimentacoes').select('*, user:profiles(username)').order('created_at', { ascending: false }).limit(limit)
   if (cidadeId) query = query.eq('cidade_id', cidadeId)
-  const { data, error } = await query
-  return { data, error }
+  if (pecaId) query = query.eq('peca_id', pecaId)
+  return await query
 }
 
 // ============================================
-// RELATÓRIOS (atualizado)
+// RELATÓRIOS
 // ============================================
-
-export async function insertRelatorio({ cidadeId, parquimetroId, tipoErroId, numero, tipoErro }) {
+export async function insertRelatorio({ cidadeId, parquimetroId, tipoErroId }) {
   const user = await getUser()
   if (!user) throw new Error('Usuário não autenticado')
-
-  const payload = {
-    cidade_id: cidadeId,
-    user_id: user.id
-  }
-  if (parquimetroId) payload.parquimetro_id = parquimetroId
-  if (tipoErroId) payload.tipo_erro_id = tipoErroId
-  // Legacy fields
-  if (numero !== undefined) payload.numero = numero
-  if (tipoErro) payload.tipo_erro = tipoErro
-
   const { data, error } = await supabase
     .from('relatorios')
-    .insert([payload])
+    .insert([{ cidade_id: cidadeId, parquimetro_id: parquimetroId, tipo_erro_id: tipoErroId, user_id: user.id }])
     .select()
     .single()
   return { data, error }
 }
 
 export async function fetchRelatorios({ cidadeId, status, limit = 100, offset = 0 } = {}) {
-  const user = await getUser()
-  if (!user) throw new Error('Usuário não autenticado')
-
   let query = supabase
     .from('relatorios')
     .select(`
@@ -320,53 +203,20 @@ export async function fetchRelatorios({ cidadeId, status, limit = 100, offset = 
     `)
     .order('created_at', { ascending: false })
     .range(offset, offset + limit - 1)
-
-  // Filtro por cidade se fornecido (senão RLS cuida)
   if (cidadeId) query = query.eq('cidade_id', cidadeId)
   if (status) query = query.eq('status', status)
-
-  const { data, error } = await query
-  return { data, error }
+  return await query
 }
 
 export async function updateRelatorio(id, { status, resposta }) {
-  const user = await getUser()
-  if (!user) throw new Error('Usuário não autenticado')
-
-  const { data, error } = await supabase
-    .from('relatorios')
-    .update({ status, resposta })
-    .eq('id', id)
-    .select()
-    .single()
-  return { data, error }
+  return await supabase.from('relatorios').update({ status, resposta }).eq('id', id).select().single()
 }
 
 export async function fetchRelatoriosStats(cidadeId = null) {
   let query = supabase.from('relatorios').select('status', { count: 'exact', head: true })
   if (cidadeId) query = query.eq('cidade_id', cidadeId)
-
   const [total, abertos, resolvidos] = await Promise.all([
-    query,
-    query.eq('status', 'Em aberto'),
-    query.eq('status', 'Resolvido')
+    query, query.eq('status', 'Em aberto'), query.eq('status', 'Resolvido')
   ])
-
-  return {
-    data: {
-      total: total.count ?? 0,
-      abertos: abertos.count ?? 0,
-      resolvidos: resolvidos.count ?? 0
-    },
-    error: null
-  }
-}
-
-// ============================================
-// EMAIL BY USERNAME (para login)
-// ============================================
-
-export async function getEmailByUsername(username) {
-  const { data, error } = await supabase.rpc('get_email_by_username', { p_username: username })
-  return { data, error }
+  return { data: { total: total.count ?? 0, abertos: abertos.count ?? 0, resolvidos: resolvidos.count ?? 0 }, error: null }
 }

@@ -1,13 +1,11 @@
 import { requireAuth } from '../shared/authGuard.js'
 import { fetchRelatorios, updateRelatorio } from '../shared/supabaseClient.js'
-import { showToast, setButtonLoading, formatDateTime, formatDate, getStatusBadge } from '../shared/ui.js'
+import { showToast, setButtonLoading, formatDateTime, formatDate, getStatusBadge, escapeHtml } from '../shared/ui.js'
 
-// Protege a página
 requireAuth('login.html')
 
 const container = document.getElementById('listaRelatorios')
 
-// Carrega relatórios
 async function carregarRelatorios() {
   container.innerHTML = `
     <div class="empty-state">
@@ -40,7 +38,6 @@ async function carregarRelatorios() {
     return
   }
 
-  // Agrupa por data (dia)
   const gruposPorDia = agruparPorDia(relatorios)
 
   let html = ''
@@ -128,27 +125,20 @@ async function carregarRelatorios() {
 
   container.innerHTML = html
 
-  // Expõe funções globalmente para os onclicks inline
   window.mostrarResposta = mostrarResposta
   window.esconderResposta = esconderResposta
   window.salvarResposta = salvarResposta
   window.toggleDay = toggleDay
 }
 
-// Agrupa relatórios por dia (YYYY-MM-DD) - USA TIMEZONE LOCAL
 function agruparPorDia(relatorios) {
   const grupos = {}
   relatorios.forEach(rel => {
     const date = new Date(rel.created_at)
-    // Formata no timezone local do navegador (não UTC)
     const dia = date.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).split('/').reverse().join('-')
-    // Ex: "05/12/2024" -> "2024-12-05"
-    if (!grupos[dia]) {
-      grupos[dia] = { rels: [], firstDate: rel.created_at }
-    }
+    if (!grupos[dia]) grupos[dia] = { rels: [], firstDate: rel.created_at }
     grupos[dia].rels.push(rel)
   })
-  // Ordena dias do mais recente para o mais antigo
   return Object.fromEntries(
     Object.entries(grupos)
       .sort(([a], [b]) => b.localeCompare(a))
@@ -156,7 +146,6 @@ function agruparPorDia(relatorios) {
   )
 }
 
-// Toggle expandir/colapsar dia
 function toggleDay(index) {
   const content = document.getElementById(`day-content-${index}`)
   const expand = document.getElementById(`expand-${index}`)
@@ -207,12 +196,4 @@ async function salvarResposta(id) {
   }
 }
 
-// Helper para escapar HTML (evita XSS)
-function escapeHtml(text) {
-  const div = document.createElement('div')
-  div.textContent = text
-  return div.innerHTML
-}
-
-// Carrega ao abrir
 carregarRelatorios()

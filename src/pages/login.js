@@ -4,111 +4,46 @@ import { showToast, setButtonLoading, clearFieldErrors } from '../shared/ui.js'
 
 redirectIfAuthenticated('index.html')
 
-// Carrega cidades no select
 async function loadCidades() {
   const select = document.getElementById('citySelect')
   const { data, error } = await fetchCidades()
-  if (error) {
-    console.error('Erro ao carregar cidades:', error)
-    return
-  }
-  ;(data || []).forEach(c => {
-    const opt = document.createElement('option')
-    opt.value = c.id
-    opt.textContent = `${c.nome}/${c.uf}`
-    select.appendChild(opt)
-  })
+  if (!error && data) data.forEach(c => select.add(new Option(`${c.nome}/${c.uf}`, c.id)))
 }
 loadCidades()
 
-const form = document.getElementById('loginForm')
-const btnLogin = document.getElementById('btnLogin')
-const errorMessage = document.getElementById('errorMessage')
-
-form.addEventListener('submit', async (e) => {
+document.getElementById('loginForm').addEventListener('submit', async (e) => {
   e.preventDefault()
-  clearFieldErrors(form)
-  errorMessage.style.display = 'none'
-  errorMessage.textContent = ''
+  clearFieldErrors(e.target)
+  const erroEl = document.getElementById('errorMessage')
+  erroEl.hidden = true
 
-  const formData = new FormData(form)
+  const formData = new FormData(e.target)
   const cidadeId = formData.get('cidade_id')
   const username = formData.get('username').trim().toLowerCase()
   const password = formData.get('password')
 
-  if (!cidadeId || !username || !password) {
-    errorMessage.textContent = 'Preencha todos os campos.'
-    errorMessage.style.display = 'block'
-    return
-  }
+  if (!cidadeId || !username || !password) return showError('Preencha tudo.')
 
-  if (!/^[a-zA-Z0-9_]{3,30}$/.test(username)) {
-    errorMessage.textContent = 'Usuário inválido (3-30 chars, apenas letras, números e _).'
-    errorMessage.style.display = 'block'
-    return
-  }
-
-  setButtonLoading(btnLogin, true)
-
-  // Busca email pelo username
+  setButtonLoading(document.getElementById('btnLogin'), true)
   const { data: email, error: lookupError } = await getEmailByUsername(username)
+  if (lookupError || !email) return showError('Usuário não encontrado.')
 
-  if (lookupError || !email) {
-    setButtonLoading(btnLogin, false)
-    errorMessage.textContent = 'Usuário não encontrado.'
-    errorMessage.style.display = 'block'
-    document.getElementById('username').focus()
-    return
-  }
-
-  // Login no Supabase Auth
   const { data, error } = await signIn(email, password)
-  setButtonLoading(btnLogin, false)
+  setButtonLoading(document.getElementById('btnLogin'), false)
 
-  if (error) {
-    errorMessage.textContent = 'Usuário ou senha incorretos.'
-    errorMessage.style.display = 'block'
-    document.getElementById('password').focus()
-    return
-  }
+  if (error) return showError('Senha incorreta.')
 
-  // LOGIN OK - Verifica cidade apenas para NÃO admins
-  const { data: profile, error: profileError } = await getProfile()
+  const { data: profile } = await getProfile()
+  const isAdmin = profile?.role === 'admin'
+  const userCidadeId = profile?.cidade_id
 
-  console.log('Profile response:', { profile, profileError })
-
-  if (profileError || !profile) {
+  if (!isAdmin && userCidadeId !== cidadeId) {
     await signOut()
-    errorMessage.textContent = 'Erro ao carregar perfil: ' + (profileError?.message || 'perfil não encontrado')
-    errorMessage.style.display = 'block'
-    return
+    return showError('Usuário não pertence a esta cidade.')
   }
 
-  const userRole = profile.role?.toLowerCase()
-  const userCidadeId = profile.cidade_id
-  const isAdmin = userRole === 'admin'
-
-  console.log('Login check:', { username, userRole, userCidadeId, selectedCidadeId: cidadeId, isAdmin, profile })
-
-  // NÃO ADMIN: deve pertencer à cidade selecionada
-  if (!isAdmin) {
-    if (!userCidadeId) {
-      await signOut()
-      errorMessage.textContent = 'Seu perfil não tem cidade definida. Contate o admin.'
-      errorMessage.style.display = 'block'
-      return
-    }
-    if (userCidadeId !== cidadeId) {
-      await signOut()
-      errorMessage.textContent = 'Este usuário não pertence à cidade selecionada.'
-      errorMessage.style.display = 'block'
-      return
-    }
-  }
-
-  // ADMIN: entra em qualquer cidade (ignora verificação)
-  // TÉCNICO/GERENTE: só entra se cidade bater
-
-  showToast('Login realizado!', 'success')
+  showToast('Login ok!', 'success')
   window.location.href = 'index.html'
+
+  function showError(msg) { erroEl.textContent = msg; erroEl.hidden = false }
 })

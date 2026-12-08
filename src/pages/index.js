@@ -1,8 +1,7 @@
 import { requireAuth, setupGlobalAuthListener } from '../shared/authGuard.js'
-import { signOut, getUser, getUserCidadeId, fetchRelatoriosStats, getProfile, fetchParquimetros } from '../shared/supabaseClient.js'
+import { signOut, getUser, getProfile, fetchRelatoriosStats, fetchParquimetros } from '../shared/supabaseClient.js'
 import { showToast, setButtonLoading, escapeHtml } from '../shared/ui.js'
 
-// Protege a página
 requireAuth('login.html')
 setupGlobalAuthListener()
 
@@ -10,16 +9,13 @@ const userInfoEl = document.getElementById('userInfo')
 const btnLogout = document.getElementById('btnLogout')
 
 async function init() {
-  // Carrega info do usuário
   const user = await getUser()
   let currentCidadeId = null
   if (user) {
-    const { data: profile, error } = await getProfile()
-    console.log('Index profile:', { profile, error })
-    if (profile && !error) {
+    const { data: profile } = await getProfile()
+    if (profile) {
       userInfoEl.textContent = `${profile.username} (${profile.role})`
       currentCidadeId = profile.cidade_id
-      // Atualiza subtitle do dashboard
       const subtitle = document.getElementById('dashboardSubtitle')
       if (subtitle) {
         const isAdmin = profile.role === 'admin'
@@ -30,20 +26,13 @@ async function init() {
     }
   }
 
-  // Carrega stats rápidas (RLS filtra automaticamente)
   loadStats()
+  if (currentCidadeId) loadParquimetros(currentCidadeId)
 
-  // Carrega parquímetros da cidade (se tiver cidade no perfil)
-  if (currentCidadeId) {
-    loadParquimetros(currentCidadeId)
-  }
-
-  // Logout
   btnLogout.addEventListener('click', async () => {
     setButtonLoading(btnLogout, true, 'Sair')
-    const { error } = await signOut()
+    await signOut()
     setButtonLoading(btnLogout, false, 'Sair')
-    if (error) showToast('Erro ao sair: ' + error.message, 'error')
   })
 }
 
@@ -54,40 +43,26 @@ async function loadStats() {
       document.getElementById('statTotal').textContent = data.total
       document.getElementById('statAbertas').textContent = data.abertos
       document.getElementById('statResolvidas').textContent = data.resolvidos
-      document.getElementById('quickStats').classList.remove('hidden')
+      document.getElementById('quickStats').hidden = false
     }
-  } catch (e) {
-    console.log('Stats não disponíveis:', e)
-  }
+  } catch (e) { console.log('Stats não disponíveis:', e) }
 }
 
 async function loadParquimetros(cidadeId) {
-  try {
-    const { data, error } = await fetchParquimetros({ cidadeId, status: true })
-    if (error) {
-      console.error('Erro ao carregar parquímetros:', error)
-      return
-    }
-    if (data && data.length > 0) {
-      renderParquimetros(data)
-      document.getElementById('parquimetrosSection').classList.remove('hidden')
-    }
-  } catch (e) {
-    console.log('Parquímetros não disponíveis:', e)
-  }
-}
-
-function renderParquimetros(parquimetros) {
+  const { data, error } = await fetchParquimetros({ cidadeId, status: true })
+  if (error) return console.error('Erro parquímetros:', error)
+  if (!data?.length) return
   const container = document.getElementById('parquimetrosList')
-  container.innerHTML = parquimetros.map(p => `
+  container.innerHTML = data.map(p => `
     <div class="parquimetro-card">
-      <div class="parquimetro-numero">${escapeHtml(p.numero)}</div>
+      <div class="parquimetro-numero">${p.numero}</div>
       <div class="parquimetro-info">
         <span class="parquimetro-id">${escapeHtml(p.identificador)}</span>
         <span class="parquimetro-localizacao">${escapeHtml(p.localizacao)}</span>
       </div>
     </div>
   `).join('')
+  document.getElementById('parquimetrosSection').hidden = false
 }
 
 init()

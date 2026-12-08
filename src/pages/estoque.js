@@ -1,22 +1,16 @@
 import { requireAuth, setupGlobalAuthListener } from '../shared/authGuard.js'
-import { signOut, getUser, getUserCidadeId, fetchCidades, getProfile } from '../shared/supabaseClient.js'
-import {
-  fetchEstoque, createPecaEstoque, updatePecaEstoque, deletePecaEstoque,
-  adjustEstoqueQuantidade, fetchEstoqueMovimentacoes
-} from '../shared/supabaseClient.js'
+import { signOut, getUser, getProfile, fetchCidades, fetchEstoque, createPecaEstoque, updatePecaEstoque, deletePecaEstoque, adjustEstoqueQuantidade, fetchEstoqueMovimentacoes } from '../shared/supabaseClient.js'
 import { showToast, setButtonLoading, formatDateTime, escapeHtml } from '../shared/ui.js'
 
-// Protege a página
 requireAuth('login.html')
 setupGlobalAuthListener()
 
-// Estado
 let currentCidadeId = null
+let isAdmin = false
 let editingPecaId = null
 let ajustandoPecaId = null
-let isAdmin = false  // Escopo do módulo
+let cidadeSelectEl = null
 
-// Elementos
 const userInfoEl = document.getElementById('userInfo')
 const btnLogout = document.getElementById('btnLogout')
 const btnNovaPeca = document.getElementById('btnNovaPeca')
@@ -30,7 +24,6 @@ const tabelaEstoque = document.querySelector('#tabelaEstoque tbody')
 const emptyEstoque = document.getElementById('emptyEstoque')
 const alertasEstoqueBaixo = document.getElementById('alertasEstoqueBaixo')
 
-// Modais
 const modalMovimentacoes = document.getElementById('modalMovimentacoes')
 const btnFecharModalMov = document.getElementById('btnFecharModalMov')
 const tbodyMovimentacoes = document.getElementById('tbodyMovimentacoes')
@@ -42,208 +35,64 @@ const ajusteObservacao = document.getElementById('ajusteObservacao')
 const btnCancelarAjuste = document.getElementById('btnCancelarAjuste')
 const btnConfirmarAjuste = document.getElementById('btnConfirmarAjuste')
 
-// Inicialização
 async function init() {
-  // Admin não precisa de cidade_id
-  const { data: profile, error } = await getProfile()
-  console.log('Estoque init profile:', { profile, error })
-  isAdmin = profile?.role === 'admin'
-
-  if (!isAdmin) {
-    currentCidadeId = await getUserCidadeId()
-    if (!currentCidadeId) {
-      showToast('Erro: cidade não definida no perfil', 'error')
-      return
+  const user = await getUser()
+  if (user) {
+    const { data: profile } = await getProfile()
+    if (profile) {
+      userInfoEl.textContent = `${profile.username} (${profile.role})`
+      isAdmin = profile.role === 'admin'
+      currentCidadeId = profile.cidade_id
     }
   }
 
-  // Carrega info do usuário
-  const user = await getUser()
-  if (user && profile && !error) {
-    userInfoEl.textContent = `${profile.username} (${profile.role})`
-  }
-
+  if (isAdmin) await createCidadeSelector()
   await loadEstoque()
 
-  // Event listeners
   setupEvents()
   setupModals()
-  setupLogout()
+  btnLogout.onclick = async () => { await signOut(); window.location.href = 'login.html' }
 }
 
-function setupEvents() {
-  btnNovaPeca.addEventListener('click', () => openPecaForm())
-  btnCancelarPeca.addEventListener('click', () => {
-    pecaFormSection.classList.add('hidden')
-    formPeca.reset()
-    pecaIdInput.value = ''
-    editingPecaId = null
+async function createCidadeSelector() {
+  const { data: cidades } = await fetchCidades({ ativas: true })
+  if (!cidades?.length) return
+
+  cidadeSelectEl = document.createElement('select')
+  cidadeSelectEl.id = 'adminCidadeSelect'
+  cidadeSelectEl.className = 'form-select'
+  cidadeSelectEl.innerHTML = '<option value="">Selecione a cidade...</option>'
+  cidades.forEach(c => {
+    const opt = new Option(`${c.nome}/${c.uf}`, c.id)
+    if (c.id === currentCidadeId) opt.selected = true
+    cidadeSelectEl.add(opt)
   })
 
-  formPeca.addEventListener('submit', async (e) => {
-    e.preventDefault()
-    const formData = new FormData(formPeca)
+  const container = document.querySelector('.page-header')
+  container.parentNode.insertBefore(cidadeSelectEl, container)
 
-    // DEBUG
-    console.log('DEBUG estoque submit:', { isAdmin, currentCidadeId, editingPecaId })
-
-    // Para admin criando nova peça, precisa de cidadeId
-    let cidadeId = currentCidadeId
-    if (isAdmin && !editingPecaId && !cidadeId) {
-      // Busca a primeira cidade ativa
-      const { data: cidades, error: cidadesError } = await fetchCidades()
-      console.log('DEBUG fetchCidades:', { cidades, cidadesError })
-      if (cidades && cidades.length > 0) {
-        cidadeId = cidades[0].id
-      }
-    }
-
-    if (!cidadeId) {
-      showToast('Erro: cidade não definida. Ver console (F12).', 'error')
-      console.error('ERRO: cidadeId indefinido', { isAdmin, currentCidadeId })
-      return
-    }
-
-    const payload = {
-      cidadeId,
-      nome: formData.get('nome').trim(),
-      identificador: formData.get('identificador').trim().toUpperCase(),
-      quantidade: parseInt(formData.get('quantidade')) || 0,
-      estoqueMinimo: parseInt(formData.get('estoqueMinimo')) || 0
-    }
-
-    console.log('DEBUG payload:', payload)
-
-    if (!payload.nome || !payload.identificador) {
-      showToast('Preencha nome e ID da peça', 'warning')
-      return
-    }
-
-    const btn = document.getElementById('btnSalvarPeca')
-    setButtonLoading(btn, true)
-
-    let result
-    if (editingPecaId) {
-      result = await updatePecaEstoque(editingPecaId, payload)
-    } else {
-      result = await createPecaEstoque(payload)
-    }
-
-    console.log('DEBUG result:', result)
-
-    setButtonLoading(btn, false)
-
-    if (result.error) {
-      showToast('Erro ao salvar: ' + result.error.message, 'error')
-    } else {
-      showToast(editingPecaId ? 'Peça atualizada!' : 'Peça criada!', 'success')
-      pecaFormSection.classList.add('hidden')
-      formPeca.reset()
-      pecaIdInput.value = ''
-      editingPecaId = null
-      await loadEstoque()
-    }
-  })
-
-  btnVerMovimentacoes.addEventListener('click', async () => {
-    const { data, error } = isAdmin
-      ? await fetchEstoqueMovimentacoes({ limit: 100 })
-      : await fetchEstoqueMovimentacoes({ cidadeId: currentCidadeId, limit: 100 })
-    if (error) {
-      showToast('Erro ao carregar movimentações: ' + error.message, 'error')
-      return
-    }
-    renderMovimentacoes(data || [])
-    modalMovimentacoes.classList.remove('hidden')
-  })
-}
-
-function setupModals() {
-  btnFecharModalMov.addEventListener('click', () => modalMovimentacoes.classList.add('hidden'))
-  btnFecharModalAjuste.addEventListener('click', () => {
-    modalAjuste.classList.add('hidden')
-    ajustandoPecaId = null
-    ajusteQuantidade.value = ''
-    ajusteObservacao.value = ''
-  })
-  btnCancelarAjuste.addEventListener('click', () => {
-    modalAjuste.classList.add('hidden')
-    ajustandoPecaId = null
-  })
-
-  btnConfirmarAjuste.addEventListener('click', async () => {
-    const delta = parseInt(ajusteQuantidade.value)
-    if (isNaN(delta) || delta === 0) {
-      showToast('Informe uma quantidade válida (ex: 5 ou -3)', 'warning')
-      return
-    }
-
-    const obs = ajusteObservacao.value.trim()
-    const btn = document.getElementById('btnConfirmarAjuste')
-    setButtonLoading(btn, true)
-
-    const user = await getUser()
-    const { error } = await adjustEstoqueQuantidade(ajustandoPecaId, delta, user.id, obs)
-
-    setButtonLoading(btn, false)
-
-    if (error) {
-      showToast('Erro ao ajustar: ' + error.message, 'error')
-    } else {
-      showToast('Quantidade ajustada!', 'success')
-      modalAjuste.classList.add('hidden')
-      ajustandoPecaId = null
-      ajusteQuantidade.value = ''
-      ajusteObservacao.value = ''
-      await loadEstoque()
-    }
-  })
-
-  // Fecha modal clicando no overlay
-  modalMovimentacoes.addEventListener('click', (e) => {
-    if (e.target === modalMovimentacoes) modalMovimentacoes.classList.add('hidden')
-  })
-  modalAjuste.addEventListener('click', (e) => {
-    if (e.target === modalAjuste) {
-      modalAjuste.classList.add('hidden')
-      ajustandoPecaId = null
-    }
-  })
-}
-
-function setupLogout() {
-  btnLogout.addEventListener('click', async () => {
-    setButtonLoading(btnLogout, true, 'Sair')
-    const { error } = await signOut()
-    setButtonLoading(btnLogout, false, 'Sair')
-    if (error) showToast('Erro ao sair: ' + error.message, 'error')
+  cidadeSelectEl.addEventListener('change', async () => {
+    currentCidadeId = cidadeSelectEl.value
+    if (currentCidadeId) await loadEstoque()
+    else { tabelaEstoque.innerHTML = ''; emptyEstoque.hidden = false }
   })
 }
 
 async function loadEstoque() {
-  const { data, error } = isAdmin
-    ? await fetchEstoque({})
-    : await fetchEstoque({ cidadeId: currentCidadeId })
-  if (error) {
-    showToast('Erro ao carregar estoque: ' + error.message, 'error')
-    return
-  }
+  if (!currentCidadeId) { tabelaEstoque.innerHTML = ''; emptyEstoque.hidden = false; return }
+  const { data, error } = await fetchEstoque({ cidadeId: currentCidadeId })
+  if (error) return showToast('Erro: ' + error.message, 'error')
   renderEstoque(data || [])
   checkEstoqueBaixo(data || [])
 }
 
 function renderEstoque(pecas) {
-  if (!pecas || pecas.length === 0) {
-    tabelaEstoque.innerHTML = ''
-    emptyEstoque.classList.remove('hidden')
-    return
-  }
-  emptyEstoque.classList.add('hidden')
+  if (!pecas?.length) { tabelaEstoque.innerHTML = ''; emptyEstoque.hidden = false; return }
+  emptyEstoque.hidden = true
   tabelaEstoque.innerHTML = pecas.map(p => {
     const isBaixo = p.quantidade <= p.estoque_minimo && p.estoque_minimo > 0
     const isZero = p.quantidade === 0
-    let statusClass = 'status-badge--resolvido'
-    let statusText = 'OK'
+    let statusClass = 'status-badge--resolvido', statusText = 'OK'
     if (isZero) { statusClass = 'status-badge--danger'; statusText = 'ZERADO' }
     else if (isBaixo) { statusClass = 'status-badge--warning'; statusText = 'BAIXO' }
 
@@ -256,60 +105,91 @@ function renderEstoque(pecas) {
         <td class="text-center"><span class="status-badge ${statusClass}">${statusText}</span></td>
         <td>
           <div class="btn-group-horizontal" style="gap: 0.25rem;">
-            <button class="btn btn-sm btn-outline btn-ajustar" data-id="${p.id}" data-nome="${escapeHtml(p.nome)}" data-identificador="${escapeHtml(p.identificador)}" data-qtd="${p.quantidade}" title="Ajustar (+/-)">±</button>
-            <button class="btn btn-sm btn-outline btn-editar" data-id="${p.id}" data-nome="${escapeHtml(p.nome)}" data-identificador="${escapeHtml(p.identificador)}" data-qtd="${p.quantidade}" data-min="${p.estoque_minimo}" title="Editar">✏️</button>
-            <button class="btn btn-sm btn-outline btn-mov" data-id="${p.id}" data-nome="${escapeHtml(p.nome)}" data-identificador="${escapeHtml(p.identificador)}" title="Ver movimentações">📋</button>
-            <button class="btn btn-sm btn-danger btn-excluir" data-id="${p.id}" data-nome="${escapeHtml(p.nome)}" title="Excluir">🗑️</button>
+            <button class="btn btn-sm btn-outline" onclick="openAjusteModal('${p.id}', '${escapeHtml(p.nome)}', '${escapeHtml(p.identificador)}', ${p.quantidade})" title="Ajustar (+/-)">±</button>
+            <button class="btn btn-sm btn-outline" onclick="openPecaForm('${p.id}', '${escapeHtml(p.nome)}', '${escapeHtml(p.identificador)}', ${p.quantidade}, ${p.estoque_minimo})" title="Editar">✏️</button>
+            <button class="btn btn-sm btn-outline" onclick="openMovimentacoesPeca('${p.id}', '${escapeHtml(p.nome)}', '${escapeHtml(p.identificador)}')" title="Movimentações">📋</button>
+            <button class="btn btn-sm btn-danger" onclick="confirmDeletePeca('${p.id}', '${escapeHtml(p.nome)}')" title="Excluir">🗑️</button>
           </div>
         </td>
       </tr>
     `}).join('')
-
-  // Event listeners da tabela
-  tabelaEstoque.querySelectorAll('.btn-ajustar').forEach(btn => {
-    btn.addEventListener('click', () => openAjusteModal(btn.dataset))
-  })
-  tabelaEstoque.querySelectorAll('.btn-editar').forEach(btn => {
-    btn.addEventListener('click', () => openPecaForm(btn.dataset))
-  })
-  tabelaEstoque.querySelectorAll('.btn-mov').forEach(btn => {
-    btn.addEventListener('click', () => openMovimentacoesPeca(btn.dataset))
-  })
-  tabelaEstoque.querySelectorAll('.btn-excluir').forEach(btn => {
-    btn.addEventListener('click', () => confirmDeletePeca(btn.dataset.id, btn.dataset.nome))
-  })
 }
 
 function checkEstoqueBaixo(pecas) {
   const baixas = pecas.filter(p => p.quantidade <= p.estoque_minimo && p.estoque_minimo > 0)
   const zeradas = pecas.filter(p => p.quantidade === 0)
-
-  if (baixas.length === 0 && zeradas.length === 0) {
-    alertasEstoqueBaixo.classList.add('hidden')
-    return
-  }
-
+  if (!baixas.length && !zeradas.length) return alertasEstoqueBaixo.hidden = true
   let html = ''
-  if (zeradas.length > 0) {
-    html += `<div class="alerta-item alerta-zero">⚠️ <strong>${zeradas.length}</strong> peça(s) com estoque <strong>ZERADO</strong>: ${zeradas.map(p => `${p.nome} (${p.identificador})`).join(', ')}</div>`
-  }
-  if (baixas.length > 0) {
-    html += `<div class="alerta-item alerta-baixo">⚡ <strong>${baixas.length}</strong> peça(s) com estoque <strong>BAIXO</strong>: ${baixas.map(p => `${p.nome} (${p.identificador}) - Qtd: ${p.quantidade}/${p.estoque_minimo}`).join(', ')}</div>`
-  }
+  if (zeradas.length) html += `<div class="alerta-item alerta-zero">⚠️ <strong>${zeradas.length}</strong> peça(s) ZERADA(s): ${zeradas.map(p => `${p.nome} (${p.identificador})`).join(', ')}</div>`
+  if (baixas.length) html += `<div class="alerta-item alerta-baixo">⚡ <strong>${baixas.length}</strong> peça(s) BAIXA(s): ${baixas.map(p => `${p.nome} (${p.identificador}) - Qtd: ${p.quantidade}/${p.estoque_minimo}`).join(', ')}</div>`
   alertasEstoqueBaixo.innerHTML = html
-  alertasEstoqueBaixo.classList.remove('hidden')
+  alertasEstoqueBaixo.hidden = false
 }
 
-function openPecaForm(data = null) {
-  pecaFormSection.classList.remove('hidden')
-  if (data) {
-    editingPecaId = data.id
+function setupEvents() {
+  btnNovaPeca.onclick = () => openPecaForm()
+  btnCancelarPeca.onclick = () => { pecaFormSection.hidden = true; formPeca.reset(); pecaIdInput.value = ''; editingPecaId = null }
+  btnVerMovimentacoes.onclick = async () => {
+    const { data, error } = await fetchEstoqueMovimentacoes({ cidadeId: currentCidadeId, limit: 100 })
+    if (error) return showToast('Erro: ' + error.message, 'error')
+    renderMovimentacoes(data || [])
+    modalMovimentacoes.hidden = false
+  }
+
+  formPeca.onsubmit = async (e) => {
+    e.preventDefault()
+    const fd = new FormData(formPeca)
+    const nome = fd.get('nome').trim()
+    const identificador = fd.get('identificador').trim().toUpperCase()
+    const quantidade = parseInt(fd.get('quantidade')) || 0
+    const estoqueMinimo = parseInt(fd.get('estoqueMinimo')) || 0
+    if (!nome || !identificador) return showToast('Complete nome e ID.', 'warning')
+    if (!currentCidadeId) return showToast('Selecione a cidade.', 'warning')
+
+    setButtonLoading(document.getElementById('btnSalvarPeca'), true)
+    const { error } = editingPecaId
+      ? await updatePecaEstoque(editingPecaId, { nome, identificador, quantidade, estoqueMinimo })
+      : await createPecaEstoque({ cidadeId: currentCidadeId, nome, identificador, quantidade, estoqueMinimo })
+    setButtonLoading(document.getElementById('btnSalvarPeca'), false)
+
+    if (error) showToast('Erro: ' + error.message, 'error')
+    else { showToast(editingPecaId ? 'Atualizada!' : 'Criada!', 'success'); pecaFormSection.hidden = true; formPeca.reset(); pecaIdInput.value = ''; editingPecaId = null; await loadEstoque() }
+  }
+
+  document.getElementById('btnCancelarPeca').onclick = () => { pecaFormSection.hidden = true; formPeca.reset(); pecaIdInput.value = ''; editingPecaId = null }
+}
+
+function setupModals() {
+  btnFecharModalMov.onclick = () => modalMovimentacoes.hidden = true
+  btnFecharModalAjuste.onclick = () => { modalAjuste.hidden = true; ajustandoPecaId = null; ajusteQuantidade.value = ''; ajusteObservacao.value = '' }
+  btnCancelarAjuste.onclick = () => { modalAjuste.hidden = true; ajustandoPecaId = null }
+
+  btnConfirmarAjuste.onclick = async () => {
+    const delta = parseInt(ajusteQuantidade.value)
+    if (isNaN(delta) || delta === 0) return showToast('Informe quantidade válida (ex: 5 ou -3)', 'warning')
+    const obs = ajusteObservacao.value.trim()
+    setButtonLoading(btnConfirmarAjuste, true)
+    const user = await getUser()
+    const { error } = await adjustEstoqueQuantidade(ajustandoPecaId, delta, user.id, obs)
+    setButtonLoading(btnConfirmarAjuste, false)
+    if (error) showToast('Erro: ' + error.message, 'error')
+    else { showToast('Ajustado!', 'success'); modalAjuste.hidden = true; ajustandoPecaId = null; ajusteQuantidade.value = ''; ajusteObservacao.value = ''; await loadEstoque() }
+  }
+
+  modalMovimentacoes.onclick = (e) => { if (e.target === modalMovimentacoes) modalMovimentacoes.hidden = true }
+  modalAjuste.onclick = (e) => { if (e.target === modalAjuste) { modalAjuste.hidden = true; ajustandoPecaId = null } }
+}
+
+function openPecaForm(id = null, nome = '', identificador = '', quantidade = 0, estoqueMinimo = 0) {
+  pecaFormSection.hidden = false
+  if (id) {
+    editingPecaId = id
     pecaFormTitle.textContent = 'Editar Peça'
-    pecaIdInput.value = data.id
-    document.getElementById('pecaNome').value = data.nome
-    document.getElementById('pecaIdentificador').value = data.identificador
-    document.getElementById('pecaQuantidade').value = data.qtd ?? data.quantidade
-    document.getElementById('pecaEstoqueMinimo').value = data.min ?? data.estoque_minimo
+    pecaIdInput.value = id
+    document.getElementById('pecaNome').value = nome
+    document.getElementById('pecaIdentificador').value = identificador
+    document.getElementById('pecaQuantidade').value = quantidade
+    document.getElementById('pecaEstoqueMinimo').value = estoqueMinimo
   } else {
     editingPecaId = null
     pecaFormTitle.textContent = 'Nova Peça'
@@ -317,40 +197,29 @@ function openPecaForm(data = null) {
     formPeca.reset()
   }
   document.getElementById('pecaNome').focus()
-  // Scroll para o form
   pecaFormSection.scrollIntoView({ behavior: 'smooth' })
 }
 
-function openAjusteModal(data) {
-  ajustandoPecaId = data.id
-  const qtdAtual = parseInt(data.qtd)
-  ajustePecaInfo.innerHTML = `<strong>${data.nome}</strong> (${data.identificador}) — Estoque atual: <strong>${qtdAtual}</strong>`
+function openAjusteModal(id, nome, identificador, qtdAtual) {
+  ajustandoPecaId = id
+  ajustePecaInfo.innerHTML = `<strong>${nome}</strong> (${identificador}) — Estoque atual: <strong>${qtdAtual}</strong>`
   ajusteQuantidade.value = ''
   ajusteQuantidade.focus()
   ajusteObservacao.value = ''
-  modalAjuste.classList.remove('hidden')
+  modalAjuste.hidden = false
 }
 
-function openMovimentacoesPeca(data) {
-  // Carrega movimentações dessa peça específica
-  fetchEstoqueMovimentacoes({ pecaId: data.id, limit: 50 }).then(({ data: movs, error }) => {
-    if (error) {
-      showToast('Erro ao carregar: ' + error.message, 'error')
-      return
-    }
-    renderMovimentacoes(movs || [], data.nome, data.identificador)
-    modalMovimentacoes.classList.remove('hidden')
+function openMovimentacoesPeca(id, nome, identificador) {
+  fetchEstoqueMovimentacoes({ pecaId: id, limit: 50 }).then(({ data: movs, error }) => {
+    if (error) return showToast('Erro: ' + error.message, 'error')
+    renderMovimentacoes(movs || [], nome, identificador)
+    modalMovimentacoes.hidden = false
   })
 }
 
 function renderMovimentacoes(movs, pecaNome = null, pecaId = null) {
-  const title = pecaNome ? `Movimentações: ${pecaNome} (${pecaId})` : 'Todas as Movimentações'
-  document.getElementById('modalMovTitle').textContent = title
-
-  if (!movs || movs.length === 0) {
-    tbodyMovimentacoes.innerHTML = '<tr><td colspan="7" class="text-center">Nenhuma movimentação registrada</td></tr>'
-    return
-  }
+  document.getElementById('modalMovTitle').textContent = pecaNome ? `Movimentações: ${pecaNome} (${pecaId})` : 'Todas as Movimentações'
+  if (!movs?.length) return tbodyMovimentacoes.innerHTML = '<tr><td colspan="7" class="text-center">Nenhuma movimentação</td></tr>'
   tbodyMovimentacoes.innerHTML = movs.map(m => `
     <tr>
       <td>${formatDateTime(m.created_at)}</td>
@@ -365,16 +234,10 @@ function renderMovimentacoes(movs, pecaNome = null, pecaId = null) {
 }
 
 async function confirmDeletePeca(id, nome) {
-  if (!confirm(`Excluir peça "${nome}"? Esta ação não pode ser desfeita.`)) return
-
+  if (!confirm(`Excluir "${nome}"?`)) return
   const { error } = await deletePecaEstoque(id)
-  if (error) {
-    showToast('Erro ao excluir: ' + error.message, 'error')
-  } else {
-    showToast('Peça excluída', 'success')
-    await loadEstoque()
-  }
+  if (error) showToast('Erro: ' + error.message, 'error')
+  else { showToast('Excluída', 'success'); await loadEstoque() }
 }
 
-// Inicia
 init()
