@@ -255,16 +255,17 @@ WITH CHECK (status = 'Resolvido');
 -- 11. CORRIGIR PERFIS EXISTENTES
 -- ============================================
 
--- Admin (gabrielrc): pode ter cidade_id NULL (acessa todas)
+-- Admin (gabrielrc): TEM cidade_id = Rio Claro (padrão), mas is_admin() dá acesso a TUDO
 UPDATE public.profiles
 SET
   role = 'admin',
   ativo = true,
   username = 'gabrielrc',
+  cidade_id = (SELECT id FROM public.cidades WHERE nome ILIKE 'rio claro' AND ativa = true LIMIT 1),
   updated_at = now()
 WHERE username = 'gabrielrc';
 
--- Técnico (marcelorc): DEVE ter cidade_id = Rio Claro
+-- Técnico (marcelorc): cidade_id = Rio Claro
 UPDATE public.profiles
 SET
   role = 'tecnico',

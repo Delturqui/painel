@@ -33,14 +33,20 @@ async function init() {
 
   console.log('Init enviar-relatorio:', { isAdmin, currentCidadeId })
 
-  // Se admin, cria seletor de cidade (OBRIGATÓRIO selecionar)
+  // Se admin, cria seletor de cidade (usa perfil como padrão, pode mudar)
   if (isAdmin) {
     await createCidadeSelector()
-    // Admin NÃO carrega parquímetros/erros até selecionar cidade
-    parquimetroSelect.innerHTML = '<option value="">Selecione a cidade primeiro...</option>'
-    tipoErroSelect.innerHTML = '<option value="">Selecione a cidade primeiro...</option>'
+    // Carrega parquímetros/erros da cidade do perfil (padrão)
+    if (currentCidadeId) {
+      const { data: cidade } = await fetchCidadeById(currentCidadeId)
+      if (cidade) {
+        cidadeInfoEl.textContent = `Cidade: ${cidade.nome}/${cidade.uf}`
+      }
+      await loadParquimetros()
+      await loadTiposErro()
+    }
   } else {
-    // Técnico/gerente: usa sua cidade do perfil
+    // Técnico/gerente: usa sua cidade do perfil (não pode mudar)
     if (!currentCidadeId) {
       showToast('Erro: cidade não definida no seu perfil. Contate o admin.', 'error')
       return
@@ -76,12 +82,12 @@ async function createCidadeSelector() {
     const opt = document.createElement('option')
     opt.value = c.id
     opt.textContent = `${c.nome}/${c.uf}`
+    if (c.id === currentCidadeId) opt.selected = true // Pré-seleciona cidade do perfil
     cidadeSelectEl.appendChild(opt)
   })
 
   // Insere antes do cidadeInfo
   cidadeInfoEl.parentNode.insertBefore(cidadeSelectEl, cidadeInfoEl)
-  cidadeInfoEl.style.display = 'none'
 
   // Event: quando admin troca a cidade
   cidadeSelectEl.addEventListener('change', async () => {
@@ -90,14 +96,13 @@ async function createCidadeSelector() {
       const cidade = cidades.find(c => c.id === currentCidadeId)
       if (cidade) {
         cidadeInfoEl.textContent = `Cidade: ${cidade.nome}/${cidade.uf}`
-        cidadeInfoEl.style.display = 'block'
       }
       await loadParquimetros()
       await loadTiposErro()
     } else {
-      cidadeInfoEl.style.display = 'none'
-      parquimetroSelect.innerHTML = '<option value="">Selecione a cidade primeiro...</option>'
-      tipoErroSelect.innerHTML = '<option value="">Selecione a cidade primeiro...</option>'
+      cidadeInfoEl.textContent = ''
+      parquimetroSelect.innerHTML = '<option value="">Selecione a cidade...</option>'
+      tipoErroSelect.innerHTML = '<option value="">Selecione a cidade...</option>'
     }
   })
 }

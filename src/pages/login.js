@@ -78,7 +78,7 @@ form.addEventListener('submit', async (e) => {
 
     console.log('Login check:', { username, userRole, userCidadeId, selectedCidadeId: cidadeId, isAdmin })
 
-    // Admin: pode logar em qualquer cidade (ignora verificação)
+    // Admin: pode logar em qualquer cidade (ignora verificação de cidade)
     // Gerente/Técnico: DEVE pertencer à cidade selecionada
     if (!isAdmin) {
       if (!userCidadeId) {
@@ -94,6 +94,7 @@ form.addEventListener('submit', async (e) => {
         return
       }
     }
+    // Admin: loga normal, usa a cidade selecionada no dropdown para a sessão
 
     showToast('Login realizado!', 'success')
     window.location.href = 'index.html'
