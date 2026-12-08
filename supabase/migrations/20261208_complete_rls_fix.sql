@@ -30,7 +30,7 @@ $$;
 
 CREATE OR REPLACE FUNCTION public.get_user_role()
 RETURNS public.user_role LANGUAGE SQL SECURITY DEFINER AS $$
-  SELECT role FROM public.profiles WHERE id = auth.uid();
+  SELECT role::public.user_role FROM public.profiles WHERE id = auth.uid();
 $$;
 
 CREATE OR REPLACE FUNCTION public.get_user_cidade_id()
@@ -61,19 +61,25 @@ CREATE POLICY "Profiles - Admin Update" ON public.profiles
 FOR UPDATE TO authenticated USING (public.is_admin());
 
 -- ============================================
--- 4. CIDADES - Admin vê todas, outros veem sua
+-- 4. CIDADES - Admin vê todas, usuário vê sua, login vê ativas
 -- ============================================
 ALTER TABLE public.cidades ENABLE ROW LEVEL SECURITY;
 
+-- Admin: vê/gerencia todas
 CREATE POLICY "Cidades - Admin All" ON public.cidades FOR ALL TO authenticated
 USING (public.is_admin())
 WITH CHECK (public.is_admin());
 
+-- Gerente/Técnico autenticado: vê apenas sua cidade
 CREATE POLICY "Cidades - User Own" ON public.cidades FOR SELECT TO authenticated
 USING (
   id = public.get_user_cidade_id()
   AND public.get_user_role() IN ('gerente', 'tecnico')
 );
+
+-- Página de login (não autenticado): pode ler cidades ATIVAS para preencher o select
+CREATE POLICY "Cidades - Login Public" ON public.cidades FOR SELECT TO anon
+USING (ativa = true);
 
 -- ============================================
 -- 5. REGIONAIS - Admin vê todas, gerente vê sua
