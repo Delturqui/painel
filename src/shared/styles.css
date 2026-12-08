@@ -626,7 +626,7 @@ select {
   border: 0;
 }
 
-.hidden { display: none !important; }
+[hidden] { display: none !important; }
 .visible { display: block !important; }
 
 .flex { display: flex; }
@@ -1007,7 +1007,7 @@ body.has-topbar {
   margin-bottom: var(--space-lg);
 }
 
-.form-section.hidden {
+.form-section[hidden] {
   display: none;
 }
 
@@ -1160,7 +1160,7 @@ body.has-topbar {
   animation: fadeIn 0.2s ease-out;
 }
 
-.modal-overlay.hidden {
+.modal-overlay[hidden] {
   display: none;
 }
 
