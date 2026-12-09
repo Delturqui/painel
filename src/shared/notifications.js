@@ -193,8 +193,20 @@ function subscribeToNewRelatorios(cidadeId) {
         filter: `cidade_id=eq.${cidadeId}`
       },
       (payload) => {
-        console.log('[Notifications] Evento recebido:', payload)
+        console.log('[Notifications] 🔔 EVENTO INSERT RECEBIDO:', JSON.stringify(payload, null, 2))
         handleNewRelatorio(payload)
+      }
+    )
+    .on(
+      'postgres_changes',
+      {
+        event: '*',
+        schema: 'public',
+        table: 'relatorios',
+        filter: `cidade_id=eq.${cidadeId}`
+      },
+      (payload) => {
+        console.log('[Notifications] 📡 QUALQUER evento realtime:', payload.eventType, payload.new?.id)
       }
     )
     .subscribe((status, err) => {
@@ -220,7 +232,14 @@ function subscribeToNewRelatorios(cidadeId) {
  * Handler para novo relatório recebido via Realtime
  */
 function handleNewRelatorio(payload) {
+  console.log('[Notifications] handleNewRelatorio CHAMADO', payload)
+
   const novoRelatorio = payload.new
+  if (!novoRelatorio) {
+    console.warn('[Notifications] payload.new é undefined', payload)
+    return
+  }
+
   console.log('[Notifications] Nova ocorrência recebida:', novoRelatorio)
 
   // Notificação do sistema (fora do app)
