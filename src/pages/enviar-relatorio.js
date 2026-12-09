@@ -118,10 +118,15 @@ async function handleSubmit(e) {
 
   if (error) showToast('Erro: ' + error.message, 'error')
   else {
-    showToast('Enviado!', 'success')
+    showToast('Ocorrência enviada com sucesso!', 'success')
     form.reset()
-    if (isAdmin && cidadeSelectEl) { cidadeSelectEl.value = ''; currentCidadeId = null; clearCidadeData() }
-    setTimeout(() => window.location.href = 'ver-relatorios.html', 1200)
+    // Limpa seleção de cidade para admin (opcional)
+    if (isAdmin && cidadeSelectEl) {
+      cidadeSelectEl.value = ''
+      currentCidadeId = null
+      clearCidadeData()
+    }
+    // Fica na mesma página - usuário pode enviar outra ou ir ao dashboard
   }
 }
 
