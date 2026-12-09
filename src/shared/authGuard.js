@@ -95,3 +95,23 @@ export async function getCurrentUserInfo() {
   ])
   return { role, cidadeId, regionalId }
 }
+
+// Debug global - expõe funções para Console
+if (typeof window !== 'undefined') {
+  window.__debugAuth = {
+    getUserRole,
+    getUserCidadeId,
+    getProfile: async () => {
+      const { getProfile } = await import('./supabaseClient.js')
+      return getProfile()
+    },
+    refreshSession: async () => {
+      const { supabase } = await import('./supabaseClient.js')
+      return supabase.auth.refreshSession()
+    },
+    getSupabase: async () => {
+      const { supabase } = await import('./supabaseClient.js')
+      return supabase
+    }
+  }
+}
