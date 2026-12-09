@@ -2,7 +2,7 @@ import { requireAuth, setupGlobalAuthListener } from '../shared/authGuard.js'
 import { signOut, getUser, getProfile, insertRelatorio, fetchParquimetros, fetchTiposErro, fetchCidadeById, fetchCidades, supabase } from '../shared/supabaseClient.js'
 import { showToast, setButtonLoading, clearFieldErrors } from '../shared/ui.js'
 
-const EDGE_FUNCTION_URL = 'https://hfpdwtovixgnyztircfv.supabase.co/functions/v1/send-push-notification'
+const EDGE_FUNCTION_URL = 'https://hfpdwtovixgnyztircfv.supabase.co/functions/v1/bright-responder'
 
 requireAuth('login.html')
 setupGlobalAuthListener()

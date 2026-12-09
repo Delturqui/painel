@@ -41,9 +41,15 @@ interface RequestBody {
 }
 
 serve(async (req) => {
-  // CORS preflight
+  // CORS preflight - deve retornar 200 OK
   if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders })
+    return new Response(null, {
+      status: 200,
+      headers: {
+        ...corsHeaders,
+        'Access-Control-Max-Age': '86400'
+      }
+    })
   }
 
   try {
