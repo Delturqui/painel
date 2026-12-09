@@ -1,6 +1,17 @@
 -- Push Subscriptions para notificações em background (PWA)
 -- Execute no Supabase SQL Editor
 
+-- Função helper para updated_at (se não existir)
+CREATE OR REPLACE FUNCTION public.update_updated_at_column()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  NEW.updated_at = NOW();
+  RETURN NEW;
+END;
+$$;
+
 -- Tabela para armazenar push subscriptions dos usuários
 CREATE TABLE IF NOT EXISTS public.push_subscriptions (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,

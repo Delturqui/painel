@@ -1,9 +1,9 @@
 // public/sw.js - Service Worker para Push Notifications
 // Versão do cache - incrementar para forçar atualização
-const CACHE_VERSION = 'v1.0.0'
+const CACHE_VERSION = 'v1.0.1'
 const CACHE_NAME = `manutencao-${CACHE_VERSION}`
 
-// Arquivos para cache offline
+// Arquivos para cache offline (apenas HTMLs e manifest - CSS/JS são hashed)
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -12,7 +12,6 @@ const STATIC_ASSETS = [
   '/ver-relatorios.html',
   '/parquimetros.html',
   '/estoque.html',
-  '/src/shared/styles.css',
   '/manifest.json'
 ]
 
@@ -24,7 +23,13 @@ self.addEventListener('install', (event) => {
     caches.open(CACHE_NAME)
       .then((cache) => {
         console.log('[SW] Cacheando assets estáticos')
-        return cache.addAll(STATIC_ASSETS.map(url => new Request(url, { cache: 'reload' })))
+        // Cacheia individualmente para não falhar se um der 404
+        return Promise.allSettled(
+          STATIC_ASSETS.map(url =>
+            cache.add(new Request(url, { cache: 'reload' }))
+              .catch(err => console.warn('[SW] Falha ao cachear:', url, err))
+          )
+        )
       })
       .then(() => self.skipWaiting())
   )

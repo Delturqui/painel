@@ -24,6 +24,27 @@ async function registerServiceWorker() {
   try {
     const registration = await navigator.serviceWorker.register('/sw.js', { scope: '/' })
     console.log('[Notifications] Service Worker registrado:', registration.scope)
+
+    // Aguarda SW ficar ativo (necessário para push)
+    if (registration.installing) {
+      await new Promise(resolve => {
+        registration.installing.addEventListener('statechange', e => {
+          if (e.target.state === 'activated') resolve()
+        })
+      })
+    } else if (registration.waiting) {
+      await new Promise(resolve => {
+        registration.waiting.addEventListener('statechange', e => {
+          if (e.target.state === 'activated') resolve()
+        })
+      })
+    } else if (registration.active) {
+      // Já ativo
+    } else {
+      // Fallback: aguarda navigator.serviceWorker.ready
+      await navigator.serviceWorker.ready
+    }
+
     return registration
   } catch (error) {
     console.error('[Notifications] Erro ao registrar SW:', error)
@@ -158,6 +179,9 @@ function subscribeToNewRelatorios(cidadeId) {
     supabase.removeChannel(notificationsChannel)
   }
 
+  console.log('[Notifications] Tentando conectar Realtime para cidade:', cidadeId)
+  console.log('[Notifications] Supabase URL:', import.meta.env.VITE_SUPABASE_URL)
+
   notificationsChannel = supabase
     .channel(`notifications:tecnico:${cidadeId}`)
     .on(
@@ -168,18 +192,28 @@ function subscribeToNewRelatorios(cidadeId) {
         table: 'relatorios',
         filter: `cidade_id=eq.${cidadeId}`
       },
-      handleNewRelatorio
+      (payload) => {
+        console.log('[Notifications] Evento recebido:', payload)
+        handleNewRelatorio(payload)
+      }
     )
-    .subscribe((status) => {
-      console.log('[Notifications] Status da subscrição:', status)
+    .subscribe((status, err) => {
+      console.log('[Notifications] Status Realtime:', status, err ? `Erro: ${err.message}` : '')
       if (status === 'SUBSCRIBED') {
         toast('Notificações em tempo real ativadas', 'success', 3000)
       } else if (status === 'CHANNEL_ERROR') {
-        toast('Erro ao conectar notificações em tempo real', 'error')
+        const msg = err?.message || 'Erro de conexão Realtime'
+        console.error('[Notifications] Erro Realtime:', err)
+        toast(`Erro Realtime: ${msg}`, 'error')
+      } else if (status === 'TIMED_OUT') {
+        console.error('[Notifications] Timeout na conexão Realtime')
+        toast('Timeout ao conectar notificações', 'error')
+      } else if (status === 'CLOSED') {
+        console.log('[Notifications] Canal fechado')
       }
     })
 
-  console.log('[Notifications] Subscrito a relatorios da cidade:', cidadeId)
+  console.log('[Notifications] Canal criado, aguardando SUBSCRIBED...')
 }
 
 /**
