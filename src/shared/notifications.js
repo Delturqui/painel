@@ -231,7 +231,7 @@ function subscribeToNewRelatorios(cidadeId) {
 /**
  * Handler para novo relatório recebido via Realtime
  */
-function handleNewRelatorio(payload) {
+async function handleNewRelatorio(payload) {
   console.log('[Notifications] handleNewRelatorio CHAMADO', payload)
 
   const novoRelatorio = payload.new
@@ -242,11 +242,43 @@ function handleNewRelatorio(payload) {
 
   console.log('[Notifications] Nova ocorrência recebida:', novoRelatorio)
 
+  // Busca detalhes do parquímetro para mostrar número
+  let parquimetroInfo = `Parquímetro ${novoRelatorio.parquimetro_id}`
+  let tipoErroInfo = novoRelatorio.tipo_erro_id || 'Erro não especificado'
+
+  try {
+    const { data: parquimetro } = await supabase
+      .from('parquimetros')
+      .select('numero, localizacao')
+      .eq('id', novoRelatorio.parquimetro_id)
+      .single()
+
+    if (parquimetro) {
+      parquimetroInfo = `Parquímetro ${parquimetro.numero} (${parquimetro.localizacao || 'sem localização'})`
+    }
+  } catch (e) {
+    console.debug('[Notifications] Não buscou parquímetro:', e)
+  }
+
+  try {
+    const { data: tipoErro } = await supabase
+      .from('tipos_erro')
+      .select('codigo, descricao')
+      .eq('id', novoRelatorio.tipo_erro_id)
+      .single()
+
+    if (tipoErro) {
+      tipoErroInfo = `${tipoErro.codigo} - ${tipoErro.descricao}`
+    }
+  } catch (e) {
+    console.debug('[Notifications] Não buscou tipo erro:', e)
+  }
+
   // Notificação do sistema (fora do app)
-  showSystemNotification(novoRelatorio)
+  showSystemNotification(novoRelatorio, parquimetroInfo, tipoErroInfo)
 
   // Toast dentro do app
-  showInAppNotification(novoRelatorio)
+  showInAppNotification(parquimetroInfo, tipoErroInfo)
 
   // Som de notificação (opcional)
   playNotificationSound()
@@ -255,16 +287,16 @@ function handleNewRelatorio(payload) {
 /**
  * Mostra notificação nativa do sistema operacional
  */
-function showSystemNotification(relatorio) {
+function showSystemNotification(relatorio, parquimetroInfo, tipoErroInfo) {
   if (notificationPermission !== 'granted') return
 
   const title = '🔔 Nova Ocorrência Recebida'
   const options = {
-    body: `Parquímetro ${relatorio.parquimetro_id} - ${relatorio.tipo_erro_id || 'Erro não especificado'}`,
-    icon: '/favicon.ico', // ou '/logo.png' se tiver
-    badge: '/favicon.ico',
+    body: `${parquimetroInfo} - ${tipoErroInfo}`,
+    icon: '/favicon.svg',
+    badge: '/favicon.svg',
     tag: `relatorio-${relatorio.id}`,
-    requireInteraction: true, // fica até o usuário clicar
+    requireInteraction: true,
     data: {
       relatorioId: relatorio.id,
       url: window.location.origin + '/ver-relatorios.html'
@@ -273,7 +305,6 @@ function showSystemNotification(relatorio) {
 
   const notification = new Notification(title, options)
 
-  // Ao clicar, foca a janela e navega para relatórios
   notification.onclick = () => {
     window.focus()
     window.location.href = '/ver-relatorios.html'
@@ -287,11 +318,10 @@ function showSystemNotification(relatorio) {
 /**
  * Mostra toast dentro da aplicação
  */
-function showInAppNotification(relatorio) {
-  const msg = `🆕 Nova ocorrência: Parquímetro ${relatorio.parquimetro_id}`
-  toast(msg, 'info', 8000) // 8 segundos
+function showInAppNotification(parquimetroInfo, tipoErroInfo) {
+  const msg = `🆕 Nova ocorrência: ${parquimetroInfo} - ${tipoErroInfo}`
+  toast(msg, 'info', 8000)
 
-  // Adiciona badge visual no menu/navegação se estiver no dashboard
   updateNotificationBadge(1)
 }
 
