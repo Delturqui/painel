@@ -4,7 +4,8 @@
 
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-import webPush from 'npm:web-push@latest'
+// Use esm.sh for web-push (proper ESM exports for Deno Edge Runtime)
+import webPush from 'https://esm.sh/web-push@3.6.6'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -21,8 +22,9 @@ if (!VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY) {
   console.warn('VAPID keys não configuradas - push notifications não funcionarão')
 }
 
-const webPush = new WebPush()
-webPush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY)
+// FIX: esm.sh exports WebPush class as default
+const pushClient = new webPush()
+pushClient.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY)
 
 interface PushPayload {
   title: string
@@ -126,7 +128,7 @@ serve(async (req) => {
     const results = await Promise.allSettled(
       subscriptions.map(async (sub) => {
         try {
-          await webPush.sendNotification(
+          await pushClient.sendNotification(
             sub.subscription,
             JSON.stringify(notification)
           )
