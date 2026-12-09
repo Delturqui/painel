@@ -11,10 +11,11 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   }
 })
 
-// Debug: log connection state
-supabase.realtime.onOpen(() => console.log('[Supabase] Realtime conectado'))
-supabase.realtime.onClose(() => console.log('[Supabase] Realtime desconectado'))
-supabase.realtime.onError((err) => console.error('[Supabase] Realtime erro:', err))
+// Debug: log connection state (via channel)
+const debugChannel = supabase.channel('debug-realtime')
+  .on('system', { event: 'phx_join' }, () => console.log('[Supabase] Realtime conectado'))
+  .on('system', { event: 'phx_leave' }, () => console.log('[Supabase] Realtime desconectado'))
+  .subscribe()
 
 // ============================================
 // AUTH
