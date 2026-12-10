@@ -75,7 +75,7 @@ async function carregarRelatorios() {
         <article class="report-card" data-id="${rel.id}">
           <header class="report-header">
             <div class="report-info">
-              <span class="report-parquimetro">Parquímetro nº ${rel.numero}</span>
+              <span class="report-parquimetro">Parquímetro nº ${escapeHtml(String(rel.parquimetro?.numero ?? rel.parquimetro?.identificador ?? '—'))}</span>
               <span class="report-datetime">${dataFormatada}</span>
             </div>
             ${getStatusBadge(rel.status)}
@@ -83,7 +83,7 @@ async function carregarRelatorios() {
           <div class="report-body">
             <div class="report-field">
               <span class="report-field-label">Tipo de Erro:</span>
-              <span class="report-field-value">${escapeHtml(rel.tipo_erro)}</span>
+              <span class="report-field-value">${escapeHtml(rel.tipo_erro_obj ? `${rel.tipo_erro_obj.codigo} - ${rel.tipo_erro_obj.descricao}` : (rel.tipo_erro || '—'))}</span>
             </div>
       `
 
