@@ -87,8 +87,19 @@ function clearCidadeData() {
 
 async function loadParquimetros(cidadeId) {
   const { data, error } = await fetchParquimetros({ cidadeId, status: true })
-  if (error) { showToast('Erro: ' + error.message, 'error'); return }
+  if (error) {
+    showToast('Erro ao carregar parquímetros: ' + error.message, 'error');
+    console.error('[EnviarRelatorio] Erro fetchParquimetros:', error)
+    return
+  }
+  console.log('[EnviarRelatorio] Parquímetros carregados:', data?.length || 0)
   parquimetroSelect.innerHTML = '<option value="">Selecione o parquímetro...</option>'
+  if (!data || data.length === 0) {
+    const opt = new Option('Nenhum parquímetro cadastrado nesta cidade', '')
+    opt.disabled = true
+    parquimetroSelect.add(opt)
+    return
+  }
   ;(data || []).forEach(p => {
     const opt = new Option(renderParquimetroOption(p), p.id)
     parquimetroSelect.add(opt)

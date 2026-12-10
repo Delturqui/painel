@@ -82,7 +82,12 @@ self.addEventListener('fetch', (event) => {
 self.addEventListener('push', (event) => {
   if (!event.data) return
 
-  const data = event.data.json()
+  let data
+  try {
+    data = event.data.json()
+  } catch {
+    data = { body: event.data.text() }
+  }
   console.log('[SW] Push recebido:', data)
 
   const options = {
