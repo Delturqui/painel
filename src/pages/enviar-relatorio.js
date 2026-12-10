@@ -2,8 +2,6 @@ import { requireAuth, setupGlobalAuthListener } from '../shared/authGuard.js'
 import { signOut, getUser, getProfile, insertRelatorio, fetchParquimetros, fetchTiposErro, fetchCidadeById, fetchCidades, supabase } from '../shared/supabaseClient.js'
 import { showToast, setButtonLoading, clearFieldErrors } from '../shared/ui.js'
 
-const EDGE_FUNCTION_URL = 'https://hfpdwtovixgnyztircfv.supabase.co/functions/v1/bright-responder'
-
 requireAuth('login.html')
 setupGlobalAuthListener()
 
@@ -116,53 +114,6 @@ async function loadTiposErro(cidadeId) {
   })
 }
 
-// Envia push notification via Edge Function para técnicos da cidade
-async function sendPushNotification(cidadeId, parquimetroId, tipoErroId) {
-  try {
-    // Busca detalhes para mensagem bonita
-    const [{ data: parquimetro }, { data: tipoErro }] = await Promise.all([
-      supabase.from('parquimetros').select('numero, localizacao').eq('id', parquimetroId).single(),
-      supabase.from('tipos_erro').select('codigo, descricao').eq('id', tipoErroId).single()
-    ])
-
-    const parquimetroInfo = parquimetro
-      ? `Parquímetro ${parquimetro.numero} (${parquimetro.localizacao || 'sem localização'})`
-      : `Parquímetro ${parquimetroId}`
-
-    const tipoErroInfo = tipoErro
-      ? `${tipoErro.codigo} - ${tipoErro.descricao}`
-      : `Tipo erro ${tipoErroId}`
-
-    const response = await fetch(EDGE_FUNCTION_URL, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`
-      },
-      body: JSON.stringify({
-        cidadeId,
-        payload: {
-          title: '🔔 Nova Ocorrência Recebida',
-          body: `${parquimetroInfo} - ${tipoErroInfo}`,
-          tag: `relatorio-${Date.now()}`,
-          data: { url: '/ver-relatorios.html' },
-          actions: [
-            { action: 'open', title: 'Ver Ocorrência' },
-            { action: 'dismiss', title: 'Dispensar' }
-          ]
-        }
-      })
-    })
-
-    const result = await response.json()
-    console.log('[Push] Enviado:', result)
-    return result
-  } catch (e) {
-    console.error('[Push] Erro ao enviar:', e)
-    // Não falha o fluxo principal se push falhar
-  }
-}
-
 async function handleSubmit(e) {
   e.preventDefault()
   clearFieldErrors(form)
@@ -180,8 +131,7 @@ async function handleSubmit(e) {
   else {
     showToast('Ocorrência enviada com sucesso!', 'success')
 
-    // Envia push notification para técnicos da cidade (não bloqueia UI)
-    sendPushNotification(currentCidadeId, parquimetroId, tipoErroId)
+    // O push é enviado automaticamente pelo banco (trigger em relatorios)
 
     form.reset()
     // Limpa seleção de cidade para admin (opcional)
