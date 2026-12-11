@@ -9,6 +9,7 @@ let currentCidadeId = null
 let isAdmin = false
 let editingPecaId = null
 let ajustandoPecaId = null
+let ajustandoQtdAtual = 0
 let cidadeSelectEl = null
 
 const userInfoEl = document.getElementById('userInfo')
@@ -33,7 +34,8 @@ const ajustePecaInfo = document.getElementById('ajustePecaInfo')
 const ajusteQuantidade = document.getElementById('ajusteQuantidade')
 const ajusteObservacao = document.getElementById('ajusteObservacao')
 const btnCancelarAjuste = document.getElementById('btnCancelarAjuste')
-const btnConfirmarAjuste = document.getElementById('btnConfirmarAjuste')
+const btnRetirarAjuste = document.getElementById('btnRetirarAjuste')
+const btnAdicionarAjuste = document.getElementById('btnAdicionarAjuste')
 
 async function init() {
   const user = await getUser()
@@ -105,7 +107,7 @@ function renderEstoque(pecas) {
         <td class="text-center"><span class="status-badge ${statusClass}">${statusText}</span></td>
         <td>
           <div class="btn-group-horizontal" style="gap: 0.25rem;">
-            <button class="btn btn-sm btn-outline" onclick="openAjusteModal('${p.id}', '${escapeHtml(p.nome)}', '${escapeHtml(p.identificador)}', ${p.quantidade})" title="Ajustar (+/-)">±</button>
+            <button class="btn btn-sm btn-outline" onclick="openAjusteModal('${p.id}', '${escapeHtml(p.nome)}', '${escapeHtml(p.identificador)}', ${p.quantidade})" title="Adicionar / Retirar">±</button>
             <button class="btn btn-sm btn-outline" onclick="openPecaForm('${p.id}', '${escapeHtml(p.nome)}', '${escapeHtml(p.identificador)}', ${p.quantidade}, ${p.estoque_minimo})" title="Editar">✏️</button>
             <button class="btn btn-sm btn-outline" onclick="openMovimentacoesPeca('${p.id}', '${escapeHtml(p.nome)}', '${escapeHtml(p.identificador)}')" title="Movimentações">📋</button>
             <button class="btn btn-sm btn-danger" onclick="confirmDeletePeca('${p.id}', '${escapeHtml(p.nome)}')" title="Excluir">🗑️</button>
@@ -153,7 +155,7 @@ function setupEvents() {
 
     setButtonLoading(document.getElementById('btnSalvarPeca'), true)
     const { error } = editingPecaId
-      ? await updatePecaEstoque(editingPecaId, { nome, identificador, quantidade, estoqueMinimo })
+      ? await updatePecaEstoque(editingPecaId, { nome, identificador, quantidade, estoque_minimo: estoqueMinimo })
       : await createPecaEstoque({ cidadeId: currentCidadeId, nome, identificador, quantidade, estoqueMinimo })
     setButtonLoading(document.getElementById('btnSalvarPeca'), false)
 
@@ -166,23 +168,37 @@ function setupEvents() {
 
 function setupModals() {
   btnFecharModalMov.onclick = () => modalMovimentacoes.hidden = true
-  btnFecharModalAjuste.onclick = () => { modalAjuste.hidden = true; ajustandoPecaId = null; ajusteQuantidade.value = ''; ajusteObservacao.value = '' }
-  btnCancelarAjuste.onclick = () => { modalAjuste.hidden = true; ajustandoPecaId = null }
 
-  btnConfirmarAjuste.onclick = async () => {
-    const delta = parseInt(ajusteQuantidade.value)
-    if (isNaN(delta) || delta === 0) return showToast('Informe quantidade válida (ex: 5 ou -3)', 'warning')
-    const obs = ajusteObservacao.value.trim()
-    setButtonLoading(btnConfirmarAjuste, true)
+  const fecharAjuste = () => { modalAjuste.hidden = true; ajustandoPecaId = null; ajusteQuantidade.value = ''; ajusteObservacao.value = '' }
+
+  async function aplicarAjuste(sinal) {
+    const qtd = parseInt(ajusteQuantidade.value, 10)
+    if (isNaN(qtd) || qtd <= 0) return showToast('Informe uma quantidade maior que zero.', 'warning')
+    if (sinal < 0 && qtd > ajustandoQtdAtual) return showToast(`Só há ${ajustandoQtdAtual} em estoque.`, 'warning')
+
+    const botao = sinal > 0 ? btnAdicionarAjuste : btnRetirarAjuste
+    btnRetirarAjuste.disabled = true
+    btnAdicionarAjuste.disabled = true
+    setButtonLoading(botao, true)
     const user = await getUser()
-    const { error } = await adjustEstoqueQuantidade(ajustandoPecaId, delta, user.id, obs)
-    setButtonLoading(btnConfirmarAjuste, false)
-    if (error) showToast('Erro: ' + error.message, 'error')
-    else { showToast('Ajustado!', 'success'); modalAjuste.hidden = true; ajustandoPecaId = null; ajusteQuantidade.value = ''; ajusteObservacao.value = ''; await loadEstoque() }
+    const { error } = await adjustEstoqueQuantidade(ajustandoPecaId, sinal * qtd, user.id, ajusteObservacao.value.trim())
+    setButtonLoading(botao, false)
+    btnRetirarAjuste.disabled = false
+    btnAdicionarAjuste.disabled = false
+
+    if (error) return showToast('Erro: ' + error.message, 'error')
+    showToast(sinal > 0 ? `Adicionado: +${qtd}` : `Retirado: -${qtd}`, 'success')
+    fecharAjuste()
+    await loadEstoque()
   }
 
+  btnRetirarAjuste.onclick = () => aplicarAjuste(-1)
+  btnAdicionarAjuste.onclick = () => aplicarAjuste(1)
+
+  btnFecharModalAjuste.onclick = fecharAjuste
+  btnCancelarAjuste.onclick = fecharAjuste
   modalMovimentacoes.onclick = (e) => { if (e.target === modalMovimentacoes) modalMovimentacoes.hidden = true }
-  modalAjuste.onclick = (e) => { if (e.target === modalAjuste) { modalAjuste.hidden = true; ajustandoPecaId = null } }
+  modalAjuste.onclick = (e) => { if (e.target === modalAjuste) fecharAjuste() }
 }
 
 function openPecaForm(id = null, nome = '', identificador = '', quantidade = 0, estoqueMinimo = 0) {
@@ -208,6 +224,7 @@ window.openPecaForm = openPecaForm
 
 function openAjusteModal(id, nome, identificador, qtdAtual) {
   ajustandoPecaId = id
+  ajustandoQtdAtual = qtdAtual
   ajustePecaInfo.innerHTML = `<strong>${nome}</strong> (${identificador}) — Estoque atual: <strong>${qtdAtual}</strong>`
   ajusteQuantidade.value = ''
   ajusteQuantidade.focus()
