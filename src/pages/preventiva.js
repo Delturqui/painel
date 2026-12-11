@@ -83,7 +83,7 @@ function setupAnoSelect() {
   }
   currentAno = 2026
 
-  // Meses (1-12) - popula selects de mês explicitamente por ID
+  // Meses (1-12) - popula TODOS os selects de mês explicitamente por ID
   const mesSelectIds = ['mesSelect', 'internaMes', 'externaMes', 'exportMes']
 
   for (let i = 1; i <= 12; i++) {
@@ -149,7 +149,6 @@ function setupForms() {
       internaOutrosContainer.style.display = outros.checked ? 'block' : 'none'
     })
   })
-  document.getElementById('btnCancelarInterna').onclick = () => closeForm('interna')
 
   // Form Externa
   formExterna.addEventListener('submit', handleSubmitExterna)
