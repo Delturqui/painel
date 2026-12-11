@@ -326,7 +326,7 @@ async function loadTabela(tipo) {
     ano: currentAno
   })
 
-  console.log('[preventiva] fetch result', { tipo, data, error })
+  console.log('[preventiva] fetch result', { tipo, data, error: error ? { message: error.message, details: error.details, hint: error.hint, code: error.code } : null })
 
   if (error) {
     tbody.innerHTML = `<tr><td colspan="7" class="text-center" style="color: var(--color-danger);">Erro: ${error.message}</td></tr>`
