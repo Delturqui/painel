@@ -14,7 +14,8 @@ export default defineConfig({
         'enviar-relatorio': 'enviar-relatorio.html',
         'ver-relatorios': 'ver-relatorios.html',
         parquimetros: 'parquimetros.html',
-        estoque: 'estoque.html'
+        estoque: 'estoque.html',
+        preventiva: 'preventiva.html'
       }
     }
   },
