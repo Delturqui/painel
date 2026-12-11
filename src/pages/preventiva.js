@@ -293,13 +293,15 @@ async function loadData() {
 
 function updateLabels() {
   // Atualiza labels do header (semana + mês/ano)
+  // HTML: "Manutenção Interna - Semana <span id=semanaAtualInterna>1</span> / <span id=anoAtualInterna>2026</span>"
+  // semanaAtualInterna = só o número da semana
+  // anoAtualInterna = mês/ano
   const mesNome = new Date(currentAno, currentMes - 1).toLocaleString('pt-BR', { month: 'long' })
-  const label = `Semana ${currentSemana} - ${mesNome}/${currentAno}`
 
-  semanaAtualInterna.textContent = label
-  anoAtualInterna.textContent = ''
-  semanaAtualExterna.textContent = label
-  anoAtualExterna.textContent = ''
+  semanaAtualInterna.textContent = currentSemana
+  anoAtualInterna.textContent = `${mesNome}/${currentAno}`
+  semanaAtualExterna.textContent = currentSemana
+  anoAtualExterna.textContent = `${mesNome}/${currentAno}`
 
   // Atualiza selects globais (header)
   semanaSelect.value = currentSemana
