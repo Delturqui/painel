@@ -83,14 +83,15 @@ function setupAnoSelect() {
   }
   currentAno = 2026
 
-  // Meses (1-12) - popula TODOS os selects de mês explicitamente por ID
-  const mesSelectIds = ['mesSelect', 'internaMes', 'externaMes', 'exportMes']
+  // Meses (1-12) - popula APENAS os <select> de mês (header + export)
+  // internaMes e externaMes são hidden inputs, não selects
+  const mesSelectIds = ['mesSelect', 'exportMes']
 
   for (let i = 1; i <= 12; i++) {
     const mesNome = new Date(2026, i - 1).toLocaleString('pt-BR', { month: 'long' })
     mesSelectIds.forEach(id => {
       const sel = document.getElementById(id)
-      if (sel && !Array.from(sel.options).some(o => o.value == i)) {
+      if (sel && sel.tagName === 'SELECT' && !Array.from(sel.options).some(o => o.value == i)) {
         const opt = new Option(mesNome, i)
         sel.add(opt)
       }
