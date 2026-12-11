@@ -2,6 +2,7 @@
 import { requireAuth, setupGlobalAuthListener } from '../shared/authGuard.js'
 import { signOut, getUser, getProfile, fetchCidades, fetchParquimetros, fetchPreventivaParquimetrosComStatus, upsertPreventivaManutencao, fetchPreventivaManutencoes, supabase } from '../shared/supabaseClient.js'
 import { showToast, setButtonLoading, formatDateTime, escapeHtml } from '../shared/ui.js'
+import { construirWorkbook, nomeDoArquivo } from '../shared/planilhaPreventiva.js'
 
 requireAuth('login.html')
 setupGlobalAuthListener()
@@ -293,9 +294,7 @@ async function loadData() {
 function updateLabels() {
   // Atualiza labels do header (semana + mês/ano)
   const mesNome = new Date(currentAno, currentMes - 1).toLocaleString('pt-BR', { month: 'long' })
-  // HTML já tem "Semana " antes do span e " / " entre spans
-  // label deve ser só o número da semana + mês/ano (sem "Semana " duplicado)
-  const label = `${currentSemana} - ${mesNome}/${currentAno}`
+  const label = `Semana ${currentSemana} - ${mesNome}/${currentAno}`
 
   semanaAtualInterna.textContent = label
   anoAtualInterna.textContent = ''
@@ -567,105 +566,51 @@ function closeCamera() {
 // ============================================
 // EXPORTAR EXCEL
 // ============================================
+function baixarArquivo(buffer, nome) {
+  const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = nome
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
 async function gerarPlanilhaExcel() {
+  // Usa o semana/mês/ano escolhidos no bloco de exportação
   const semana = parseInt(exportSemana.value)
   const mes = parseInt(exportMes.value)
   const ano = parseInt(exportAno.value)
 
   if (!currentCidadeId) return showToast('Selecione uma cidade.', 'warning')
+  if (!window.ExcelJS) return showToast('A biblioteca de planilhas não carregou. Atualize a página e tente de novo.', 'error')
 
   const btn = document.getElementById('btnGerarPlanilha')
   setButtonLoading(btn, true)
 
   try {
-    // Busca todas as preventivas da semana/mês/ano
-    const [internaRes, externaRes] = await Promise.all([
-      fetchPreventivaManutencoes({ cidadeId: currentCidadeId, tipo: 'interna', semana, mes, ano }),
-      fetchPreventivaManutencoes({ cidadeId: currentCidadeId, tipo: 'externa', semana, mes, ano })
+    const [internaRes, externaRes, cidadesRes] = await Promise.all([
+      fetchPreventivaParquimetrosComStatus({ cidadeId: currentCidadeId, tipo: 'interna', semana, mes, ano }),
+      fetchPreventivaParquimetrosComStatus({ cidadeId: currentCidadeId, tipo: 'externa', semana, mes, ano }),
+      fetchCidades({ ativas: true })
     ])
+    if (internaRes.error) throw internaRes.error
+    if (externaRes.error) throw externaRes.error
 
-    const interna = internaRes.data || []
-    const externa = externaRes.data || []
+    const cidadeNome = cidadesRes.data?.find(c => c.id === currentCidadeId)?.nome || 'Cidade'
+    const dados = { cidadeNome, semana, mes, ano, interna: internaRes.data || [], externa: externaRes.data || [] }
 
-    // Cria workbook
-    const wb = XLSX.utils.book_new()
-
-    // Aba Resumo
-    const resumoData = [
-      ['Relatório de Manutenção Preventiva', '', '', '', ''],
-      ['Semana', semana, '', 'Mês', new Date(2026, currentMes - 1).toLocaleString('pt-BR', { month: 'long' }), '', 'Ano', ano],
-      ['Cidade', (await fetchCidades({ ativas: true })).data?.find(c => c.id === currentCidadeId)?.nome || '', '', ''],
-      ['Gerado em', formatDateTime(new Date().toISOString()), '', '', ''],
-      [''],
-      ['RESUMO INTERNA', '', '', '', ''],
-      ['Total Parquímetros', '', '', '', ''],
-      ['Feitos', '', '', '', ''],
-      ['Pendentes', '', '', '', ''],
-      [''],
-      ['RESUMO EXTERNA', '', '', '', ''],
-      ['Total Parquímetros', '', '', '', ''],
-      ['Feitos', '', '', '', ''],
-      ['Pendentes', '', '', '', '']
-    ]
-    const wsResumo = XLSX.utils.aoa_to_sheet(resumoData)
-    XLSX.utils.book_append_sheet(wb, wsResumo, 'Resumo')
-
-    // Aba Interna
-    const { data: parquimetros } = await fetchPreventivaParquimetrosComStatus({
-      cidadeId: currentCidadeId, tipo: 'interna', semana: currentSemana, mes: currentMes, ano: currentAno
-    })
-
-    const internaData = [
-      ['Número', 'ID Equipamento', 'Localização', 'Status', 'Serviços', 'Data/Hora', 'Observação']
-    ]
-    parquimetros.forEach(p => {
-      const prev = p.preventiva
-      internaData.push([
-        p.numero,
-        p.identificador,
-        p.localizacao || '-',
-        prev ? 'Feito' : 'Pendente',
-        prev?.servicos_realizados?.join('; ') || '-',
-        prev ? formatDateTime(prev.created_at) : '-',
-        prev?.observacao || '-'
-      ])
-    })
-    const wsInterna = XLSX.utils.aoa_to_sheet(internaData)
-    XLSX.utils.book_append_sheet(wb, wsInterna, 'Interna')
-
-    // Aba Externa
-    const { data: parquimetrosExt } = await fetchPreventivaParquimetrosComStatus({
-      cidadeId: currentCidadeId, tipo: 'externa', semana: currentSemana, mes: currentMes, ano: currentAno
-    })
-
-    const externaData = [
-      ['Número', 'ID Equipamento', 'Localização', 'Status', 'Foto', 'Data/Hora', 'Observação']
-    ]
-    parquimetrosExt.forEach(p => {
-      const prev = p.preventiva
-      externaData.push([
-        p.numero,
-        p.identificador,
-        p.localizacao || '-',
-        prev ? 'Feito' : 'Pendente',
-        prev?.foto_url ? 'Sim' : 'Não',
-        prev ? formatDateTime(prev.created_at) : '-',
-        prev?.observacao || '-'
-      ])
-    })
-    const wsExterna = XLSX.utils.aoa_to_sheet(externaData)
-    XLSX.utils.book_append_sheet(wb, wsExterna, 'Externa')
-
-    // Download
-    const cidadeNome = (await fetchCidades({ ativas: true })).data?.find(c => c.id === currentCidadeId)?.nome || 'Cidade'
-    const fileName = `Preventiva_Sem${currentSemana}_Mes${currentMes}_${currentAno}_${cidadeNome.replace(/\s+/g, '_')}.xlsx`
-    XLSX.writeFile(wb, fileName)
+    const wb = construirWorkbook(window.ExcelJS, dados)
+    const buffer = await wb.xlsx.writeBuffer()
+    baixarArquivo(buffer, nomeDoArquivo(dados))
     showToast('Planilha gerada com sucesso!', 'success')
   } catch (e) {
     console.error('Erro ao gerar planilha:', e)
     showToast('Erro ao gerar planilha: ' + e.message, 'error')
   } finally {
-    setButtonLoading(document.getElementById('btnGerarPlanilha'), false)
+    setButtonLoading(btn, false)
   }
 }
 
