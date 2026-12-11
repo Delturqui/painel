@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <title>Manutenção Preventiva - Painel da Manutenção</title>
+  <link rel="stylesheet" href="/src/shared/styles.css">
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#007bff">
+  <link rel="apple-touch-icon" href="/icons/icon.svg">
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
+</head>
+<body class="has-topbar">
+  <header class="top-bar">
+    <div class="top-bar-left">
+      <a href="index.html" class="logo">🔧 Painel Manutenção</a>
+      <span class="divider">|</span>
+      <span class="page-title">Manutenção Preventiva</span>
+    </div>
+    <div class="top-bar-right">
+      <span id="userInfo" class="user-info"></span>
+      <button id="btnLogout" class="btn btn-sm btn-outline">Sair</button>
+    </div>
+  </header>
+
+  <main class="container-main">
+    <!-- Header com controles -->
+    <header class="page-header">
+      <div>
+        <h1>Manutenção Preventiva Semanal</h1>
+        <p id="preventivaSubtitle" class="text-muted">Selecione a semana e tipo para gerenciar</p>
+      </div>
+      <div class="header-actions" style="display: flex; gap: var(--space-sm); flex-wrap: wrap; align-items: center;">
+        <div style="display: flex; gap: var(--space-sm); align-items: center; flex-wrap: wrap;">
+          <label for="semanaSelect" class="text-sm text-muted">Semana:</label>
+          <select id="semanaSelect" class="form-select" style="width: auto; min-width: 140px;">
+            <option value="1">Semana 1</option>
+            <option value="2">Semana 2</option>
+            <option value="3">Semana 3</option>
+            <option value="4">Semana 4</option>
+          </select>
+          <label for="anoSelect" class="text-sm text-muted">Ano:</label>
+          <select id="anoSelect" class="form-select" style="width: auto; min-width: 100px;"></select>
+        </div>
+        <button id="btnExportarExcel" class="btn btn-success" style="display: flex; align-items: center; gap: 0.5rem;">
+          📊 Exportar Planilha
+        </button>
+      </div>
+    </header>
+
+    <!-- Seletor de cidade (Admin) -->
+    <div id="cidadeSelectorContainer" style="margin-bottom: var(--space-md);"></div>
+
+    <!-- Tabs Interna / Externa -->
+    <nav class="tabs" role="tablist" aria-label="Tipos de Manutenção Preventiva" style="margin-bottom: var(--space-md);">
+      <button role="tab" class="tab-btn active" data-tab="interna" aria-selected="true">🔧 Interna</button>
+      <button role="tab" class="tab-btn" data-tab="externa" aria-selected="false">📸 Externa</button>
+    </nav>
+
+    <!-- ABA INTERNA -->
+    <section id="tab-interna" class="tab-panel active" role="tabpanel">
+      <div class="panel-header">
+        <h2>Manutenção Interna - Semana <span id="semanaAtualInterna">1</span> / <span id="anoAtualInterna">2026</span></h2>
+        <div style="display: flex; gap: var(--space-sm); flex-wrap: wrap;">
+          <button id="btnMarcarTodasInterna" class="btn btn-outline btn-sm" style="display: none;">✅ Marcar todas como feitas</button>
+        </div>
+      </div>
+
+      <div id="internaFormSection" class="form-section hidden">
+        <div class="card">
+          <h3 id="internaFormTitle">Registrar Manutenção Interna</h3>
+          <form id="formInterna">
+            <input type="hidden" id="internaParquimetroId">
+            <input type="hidden" id="internaTipo" value="interna">
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="internaSemana">Semana *</label>
+                <select id="internaSemana" name="semana" required>
+                  <option value="1">Semana 1</option>
+                  <option value="2">Semana 2</option>
+                  <option value="3">Semana 3</option>
+                  <option value="4">Semana 4</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="internaAno">Ano *</label>
+                <select id="internaAno" name="ano" required></select>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label><strong>Serviços Realizados *</strong></label>
+              <div class="checkbox-group" style="display: flex; gap: var(--space-md); flex-wrap: wrap; margin-top: var(--space-xs);">
+                <label class="checkbox-inline"><input type="checkbox" name="servicos" value="wd"> 🧴 WD-40</label>
+                <label class="checkbox-inline"><input type="checkbox" name="servicos" value="limpa_contato"> 🧽 Limpa Contato</label>
+                <label class="checkbox-inline"><input type="checkbox" name="servicos" value="outros"> ⚙️ Outros</label>
+              </div>
+              <div id="internaOutrosContainer" class="form-group" style="display: none; margin-top: var(--space-sm);">
+                <label for="internaOutros">Especifique outros:</label>
+                <input type="text" id="internaOutros" name="outros" placeholder="Ex: lubrificação, troca de peça, etc.">
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="internaObservacao">Observações</label>
+              <textarea id="internaObservacao" name="observacao" rows="2" placeholder="Observações adicionais..."></textarea>
+            </div>
+
+            <div class="form-actions">
+              <button type="button" class="btn btn-secondary" id="btnCancelarInterna">Cancelar</button>
+              <button type="submit" class="btn btn-primary" id="btnSalvarInterna">Salvar</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <div class="table-wrapper">
+        <table id="tabelaInterna" class="data-table">
+          <thead>
+            <tr>
+              <th style="width: 40px;">#</th>
+              <th>Número</th>
+              <th>ID Equipamento</th>
+              <th>Localização</th>
+              <th>Status</th>
+              <th>Serviços</th>
+              <th>Data/Hora</th>
+              <th>Ações</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p id="emptyInterna" class="empty-state hidden">Nenhum parquímetro cadastrado nesta cidade.</p>
+    </section>
+
+    <!-- ABA EXTERNA -->
+    <section id="tab-externa" class="tab-panel" role="tabpanel">
+      <div class="panel-header">
+        <h2>Manutenção Externa - Semana <span id="semanaAtualExterna">1</span> / <span id="anoAtualExterna">2026</span></h2>
+        <p class="text-muted" style="margin-top: var(--space-xs);">Tire uma foto comprovando a limpeza externa da máquina</p>
+      </div>
+
+      <div id="externaFormSection" class="form-section hidden">
+        <div class="card">
+          <h3 id="externaFormTitle">Registrar Manutenção Externa</h3>
+          <form id="formExterna">
+            <input type="hidden" id="externaParquimetroId">
+            <input type="hidden" id="externaTipo" value="externa">
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="externaSemana">Semana *</label>
+                <select id="externaSemana" name="semana" required>
+                  <option value="1">Semana 1</option>
+                  <option value="2">Semana 2</option>
+                  <option value="3">Semana 3</option>
+                  <option value="4">Semana 4</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="externaAno">Ano *</label>
+                <select id="externaAno" name="ano" required></select>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label><strong>Foto da Limpeza Externa *</strong></label>
+              <div class="camera-preview" id="cameraPreview" style="display: none; margin-top: var(--space-sm);">
+                <video id="cameraVideo" autoplay playsinline style="width: 100%; max-width: 400px; border-radius: var(--radius-md); background: #000;"></video>
+                <canvas id="cameraCanvas" style="display: none;"></canvas>
+                <img id="capturedImage" style="width: 100%; max-width: 400px; border-radius: var(--radius-md); display: none;">
+              </div>
+              <div class="camera-controls" style="display: flex; gap: var(--space-sm); flex-wrap: wrap; margin-top: var(--space-sm);">
+                <button type="button" class="btn btn-primary" id="btnAbrirCamera">📷 Abrir Câmera</button>
+                <button type="button" class="btn btn-secondary" id="btnTirarFoto" style="display: none;">📸 Capturar</button>
+                <button type="button" class="btn btn-secondary" id="btnCancelarCamera" style="display: none;">❌ Cancelar</button>
+                <button type="button" class="btn btn-outline" id="btnRemoverFoto" style="display: none;">🗑️ Remover Foto</button>
+              </div>
+              <input type="hidden" id="externaFotoBase64" name="fotoBase64">
+              <p class="form-hint">A foto será salva automaticamente ao salvar o registro</p>
+            </div>
+
+            <div class="form-group">
+              <label for="externaObservacao">Observações</label>
+              <textarea id="externaObservacao" name="observacao" rows="2" placeholder="Observações sobre a limpeza externa..."></textarea>
+            </div>
+
+            <div class="form-actions">
+              <button type="button" class="btn btn-secondary" id="btnCancelarExterna">Cancelar</button>
+              <button type="submit" class="btn btn-primary" id="btnSalvarExterna">Salvar</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <div class="table-wrapper">
+        <table id="tabelaExterna" class="data-table">
+          <thead>
+            <tr>
+              <th style="width: 40px;">#</th>
+              <th>Número</th>
+              <th>ID Equipamento</th>
+              <th>Localização</th>
+              <th>Status</th>
+              <th>Foto</th>
+              <th>Data/Hora</th>
+              <th>Ações</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p id="emptyExterna" class="empty-state hidden">Nenhum parquímetro cadastrado nesta cidade.</p>
+    </section>
+
+    <!-- Exportar Excel -->
+    <div class="card" style="margin-top: var(--space-lg);">
+      <h3>📊 Exportar Planilha Completa</h3>
+      <p class="text-muted">Gera planilha Excel com todas as manutenções da semana/ano selecionado, separando Interna e Externa por abas</p>
+      <div style="display: flex; gap: var(--space-sm); flex-wrap: wrap; margin-top: var(--space-md);">
+        <label for="exportSemana" class="text-sm text-muted">Semana:</label>
+        <select id="exportSemana" class="form-select" style="width: auto; min-width: 140px;">
+          <option value="1">Semana 1</option>
+          <option value="2">Semana 2</option>
+          <option value="3">Semana 3</option>
+          <option value="4">Semana 4</option>
+        </select>
+        <label for="exportAno" class="text-sm text-muted">Ano:</label>
+        <select id="exportAno" class="form-select" style="width: auto; min-width: 100px;"></select>
+        <button id="btnGerarPlanilha" class="btn btn-success">📥 Baixar Excel</button>
+      </div>
+    </div>
+  </main>
+
+  <script type="module" src="/src/pages/preventiva.js"></script>
+</body>
+</html>

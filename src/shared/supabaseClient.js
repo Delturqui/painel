@@ -201,6 +201,90 @@ export async function fetchEstoqueMovimentacoes({ cidadeId, pecaId, limit = 50 }
 }
 
 // ============================================
+// PREVENTIVA
+// ============================================
+export async function fetchPreventivaManutencoes({ cidadeId, tipo, semana, ano, limit = 200 } = {}) {
+  let query = supabase
+    .from('preventiva_manutencoes')
+    .select(`
+      *,
+      parquimetro:parquimetros(numero, identificador, localizacao),
+      user:profiles(username)
+    `)
+    .order('created_at', { ascending: false })
+    .limit(limit)
+
+  if (cidadeId) query = query.eq('cidade_id', cidadeId)
+  if (tipo) query = query.eq('tipo', tipo)
+  if (semana) query = query.eq('semana', semana)
+  if (ano) query = query.eq('ano', ano)
+  return await query
+}
+
+export async function upsertPreventivaManutencao({
+  cidadeId,
+  parquimetroId,
+  tipo,
+  semana,
+  ano,
+  servicosRealizados,
+  fotoUrl,
+  observacao
+}) {
+  const user = await getUser()
+  if (!user) throw new Error('Usuário não autenticado')
+
+  const { data, error } = await supabase
+    .from('preventiva_manutencoes')
+    .upsert({
+      cidade_id: cidadeId,
+      parquimetro_id: parquimetroId,
+      tipo,
+      semana,
+      ano,
+      servicos_realizados: servicosRealizados || [],
+      foto_url: fotoUrl,
+      observacao,
+      user_id: user.id
+    }, { onConflict: 'parquimetro_id,tipo,semana,ano' })
+    .select()
+    .single()
+
+  return { data, error }
+}
+
+export async function fetchPreventivaParquimetrosComStatus({ cidadeId, tipo, semana, ano } = {}) {
+  const { data: parquimetros, error: pError } = await supabase
+    .from('parquimetros')
+    .select('id, numero, identificador, localizacao')
+    .eq('cidade_id', cidadeId)
+    .eq('ativo', true)
+    .order('numero')
+
+  if (pError) return { data: null, error: pError }
+
+  const { data: preventivas, error: prError } = await supabase
+    .from('preventiva_manutencoes')
+    .select('parquimetro_id, servicos_realizados, foto_url, observacao, created_at, updated_at')
+    .eq('cidade_id', cidadeId)
+    .eq('tipo', tipo)
+    .eq('semana', semana)
+    .eq('ano', ano)
+
+  if (prError) return { data: null, error: prError }
+
+  const prevMap = new Map((preventivas || []).map(p => [p.parquimetro_id, p]))
+
+  const result = (parquimetros || []).map(p => ({
+    ...p,
+    preventiva: prevMap.get(p.id) || null,
+    feito: !!prevMap.get(p.id)
+  }))
+
+  return { data: result, error: null }
+}
+
+// ============================================
 // RELATÓRIOS
 // ============================================
 export async function insertRelatorio({ cidadeId, parquimetroId, tipoErroId }) {
