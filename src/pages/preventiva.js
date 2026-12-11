@@ -316,6 +316,8 @@ async function loadTabela(tipo) {
 
   tbody.innerHTML = '<tr><td colspan="7" class="text-center">Carregando...</td></tr>'
 
+  console.log('[preventiva] loadTabela', { tipo, cidadeId: currentCidadeId, semana: currentSemana, mes: currentMes, ano: currentAno, isAdmin })
+
   const { data, error } = await fetchPreventivaParquimetrosComStatus({
     cidadeId: currentCidadeId,
     tipo,
@@ -323,6 +325,8 @@ async function loadTabela(tipo) {
     mes: currentMes,
     ano: currentAno
   })
+
+  console.log('[preventiva] fetch result', { tipo, data, error })
 
   if (error) {
     tbody.innerHTML = `<tr><td colspan="7" class="text-center" style="color: var(--color-danger);">Erro: ${error.message}</td></tr>`
