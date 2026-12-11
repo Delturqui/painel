@@ -1,12 +1,65 @@
-import { requireAuth } from '../shared/authGuard.js'
-import { fetchRelatorios, updateRelatorio } from '../shared/supabaseClient.js'
+import { requireAuth, setupGlobalAuthListener } from '../shared/authGuard.js'
+import { fetchRelatorios, updateRelatorio, fetchCidades, getProfile } from '../shared/supabaseClient.js'
 import { showToast, setButtonLoading, formatDateTime, formatDate, getStatusBadge, escapeHtml } from '../shared/ui.js'
 
 requireAuth('login.html')
+setupGlobalAuthListener()
 
 const container = document.getElementById('listaRelatorios')
+const cidadeSelectorContainer = document.getElementById('cidadeSelectorContainer')
+
+let currentCidadeId = null
+let isAdmin = false
+let cidadeSelectEl = null
+
+async function init() {
+  const { data: profile } = await getProfile()
+  if (profile) {
+    isAdmin = profile.role === 'admin'
+    currentCidadeId = profile.cidade_id
+  }
+
+  if (isAdmin) await createCidadeSelector()
+  await carregarRelatorios()
+}
+
+async function createCidadeSelector() {
+  const { data: cidades } = await fetchCidades({ ativas: true })
+  if (!cidades?.length) return
+
+  cidadeSelectEl = document.createElement('select')
+  cidadeSelectEl.id = 'adminCidadeSelect'
+  cidadeSelectEl.className = 'form-select'
+  cidadeSelectEl.style.minWidth = '200px'
+  cidadeSelectEl.innerHTML = '<option value="">Selecione a cidade...</option>'
+  cidades.forEach(c => {
+    const opt = new Option(`${c.nome}/${c.uf}`, c.id)
+    if (c.id === currentCidadeId) opt.selected = true
+    cidadeSelectEl.add(opt)
+  })
+
+  cidadeSelectorContainer.appendChild(cidadeSelectEl)
+
+  cidadeSelectEl.addEventListener('change', async () => {
+    currentCidadeId = cidadeSelectEl.value
+    await carregarRelatorios()
+  })
+
+  // Carrega relatórios da cidade inicial se admin
+  if (currentCidadeId) await carregarRelatorios()
+}
 
 async function carregarRelatorios() {
+  if (!currentCidadeId && !isAdmin) {
+    container.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-state-icon">⚠️</div>
+        <p>Selecione uma cidade para ver os relatórios.</p>
+      </div>
+    `
+    return
+  }
+
   container.innerHTML = `
     <div class="empty-state">
       <div class="empty-state-icon">📋</div>
@@ -14,7 +67,10 @@ async function carregarRelatorios() {
     </div>
   `
 
-  const { data: relatorios, error } = await fetchRelatorios({ limit: 100 })
+  const { data: relatorios, error } = await fetchRelatorios({
+    cidadeId: currentCidadeId || undefined,
+    limit: 100
+  })
 
   if (error) {
     console.error('Erro ao buscar:', error)
@@ -196,4 +252,4 @@ async function salvarResposta(id) {
   }
 }
 
-carregarRelatorios()
+init()

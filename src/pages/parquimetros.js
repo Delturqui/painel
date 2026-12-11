@@ -25,7 +25,7 @@ async function init() {
     }
   }
 
-  if (isAdmin) await createCidadeSelector('parquimetros')
+  if (isAdmin) await createCidadeSelector()
   await loadParquimetros()
   await loadErros()
 
@@ -55,13 +55,17 @@ function setupTabs() {
   })
 }
 
-async function createCidadeSelector(tab) {
+async function createCidadeSelector() {
   const { data: cidades } = await fetchCidades({ ativas: true })
   if (!cidades?.length) return
+
+  const container = document.getElementById('cidadeSelectorContainer')
+  if (!container) return
 
   cidadeSelectEl = document.createElement('select')
   cidadeSelectEl.id = 'adminCidadeSelect'
   cidadeSelectEl.className = 'form-select'
+  cidadeSelectEl.style.minWidth = '200px'
   cidadeSelectEl.innerHTML = '<option value="">Selecione a cidade...</option>'
   cidades.forEach(c => {
     const opt = new Option(`${c.nome}/${c.uf}`, c.id)
@@ -69,8 +73,7 @@ async function createCidadeSelector(tab) {
     cidadeSelectEl.add(opt)
   })
 
-  const container = document.getElementById(`${tab}FormSection`) || document.querySelector('.panel-header')
-  container.parentNode.insertBefore(cidadeSelectEl, container)
+  container.appendChild(cidadeSelectEl)
 
   cidadeSelectEl.addEventListener('change', async () => {
     currentCidadeId = cidadeSelectEl.value
