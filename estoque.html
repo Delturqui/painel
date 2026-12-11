@@ -33,10 +33,10 @@
     </div>
 
     <!-- Alertas de estoque baixo -->
-    <div id="alertasEstoqueBaixo" class="alertas-baixo hidden"></div>
+    <div id="alertasEstoqueBaixo" class="alertas-baixo" hidden></div>
 
     <!-- Form Nova Peça / Editar -->
-    <div id="pecaFormSection" class="form-section hidden">
+    <div id="pecaFormSection" class="form-section" hidden>
       <div class="card">
         <h3 id="pecaFormTitle">Nova Peça</h3>
         <form id="formPeca">
@@ -85,10 +85,10 @@
         <tbody></tbody>
       </table>
     </div>
-    <p id="emptyEstoque" class="empty-state hidden">Nenhuma peça cadastrada no estoque.</p>
+    <p id="emptyEstoque" class="empty-state" hidden>Nenhuma peça cadastrada no estoque.</p>
 
     <!-- Modal Movimentações -->
-    <div id="modalMovimentacoes" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modalMovTitle">
+    <div id="modalMovimentacoes" class="modal-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="modalMovTitle">
       <div class="modal-content">
         <header class="modal-header">
           <h3 id="modalMovTitle">Movimentações da Peça</h3>
@@ -116,7 +116,7 @@
     </div>
 
     <!-- Modal Ajuste Rápido (+/-) -->
-    <div id="modalAjuste" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modalAjusteTitle">
+    <div id="modalAjuste" class="modal-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="modalAjusteTitle">
       <div class="modal-content modal-sm">
         <header class="modal-header">
           <h3 id="modalAjusteTitle">Ajustar Quantidade</h3>
@@ -125,16 +125,17 @@
         <div class="modal-body">
           <p id="ajustePecaInfo"></p>
           <div class="form-group">
-            <label for="ajusteQuantidade">Quantidade a alterar (use - para remover) *</label>
-            <input type="number" id="ajusteQuantidade" placeholder="Ex: 5 ou -3" required>
+            <label for="ajusteQuantidade">Quantidade *</label>
+            <input type="number" id="ajusteQuantidade" placeholder="Ex: 5" min="1" step="1" inputmode="numeric">
           </div>
           <div class="form-group">
-            <label for="ajusteObservacao">Observação</label>
+            <label for="ajusteObservacao">Observação (opcional)</label>
             <input type="text" id="ajusteObservacao" placeholder="Motivo da entrada/saída" maxlength="200">
           </div>
           <div class="form-actions">
             <button type="button" class="btn btn-secondary" id="btnCancelarAjuste">Cancelar</button>
-            <button type="button" class="btn btn-primary" id="btnConfirmarAjuste">Aplicar</button>
+            <button type="button" class="btn btn-danger" id="btnRetirarAjuste">Retirar</button>
+            <button type="button" class="btn btn-success" id="btnAdicionarAjuste">Adicionar</button>
           </div>
         </div>
       </div>
