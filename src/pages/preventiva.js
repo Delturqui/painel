@@ -84,7 +84,6 @@ function setupAnoSelect() {
   currentAno = 2026
 
   // Meses (1-12) - popula selects de mês explicitamente por ID
-  const mesAtual = new Date().getMonth() + 1
   const mesSelectIds = ['mesSelect', 'internaMes', 'externaMes', 'exportMes']
 
   for (let i = 1; i <= 12; i++) {
@@ -92,12 +91,16 @@ function setupAnoSelect() {
     mesSelectIds.forEach(id => {
       const sel = document.getElementById(id)
       if (sel && !Array.from(sel.options).some(o => o.value == i)) {
-        const opt = new Option(new Date(2026, i - 1).toLocaleString('pt-BR', { month: 'long' }), i)
+        const opt = new Option(mesNome, i)
         sel.add(opt)
       }
     })
   }
   currentMes = new Date().getMonth() + 1
+
+  // Set values immediately after populating
+  mesSelect.value = currentMes
+  exportMes.value = currentMes
 
   // Event listeners para selects globais (header)
   semanaSelect.addEventListener('change', async () => {
@@ -229,7 +232,7 @@ async function createCidadeSelector() {
   const { data: cidades } = await fetchCidades({ ativas: true })
   if (!cidades?.length) return
 
-  // Cria label + select para melhor UX
+  // Cria label + select para melhor UX (igual ver-relatorios)
   const wrapper = document.createElement('div')
   wrapper.style.display = 'flex'
   wrapper.style.alignItems = 'center'
@@ -241,7 +244,7 @@ async function createCidadeSelector() {
   cidadeSelectEl.id = 'adminCidadeSelect'
   cidadeSelectEl.className = 'form-select'
   cidadeSelectEl.style.minWidth = '220px'
-  cidadeSelectEl.innerHTML = '<option value="">Todas as cidades (Admin)</option>'
+  cidadeSelectEl.innerHTML = '<option value="">Selecione a cidade...</option>'
   cidades.forEach(c => {
     const opt = new Option(`${c.nome}/${c.uf}`, c.id)
     if (c.id === currentCidadeId) opt.selected = true
@@ -263,6 +266,9 @@ async function createCidadeSelector() {
 // CARREGAMENTO DE DADOS
 // ============================================
 async function loadData() {
+  // Atualiza labels SEMPRE (mesmo antes do early return para admin)
+  updateLabels()
+
   // Para admin: se não selecionou cidade, mostra mensagem pedindo para selecionar
   if (isAdmin && !currentCidadeId) {
     showEmpty('interna', 'Selecione uma cidade no seletor acima para ver os parquímetros.')
@@ -276,9 +282,6 @@ async function loadData() {
     showEmpty('externa', 'Você não tem cidade atribuída.')
     return
   }
-
-  // Atualiza labels
-  updateLabels()
 
   // Carrega parquimetros com status da preventiva
   await loadTabela('interna')
