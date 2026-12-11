@@ -1,6 +1,6 @@
 // src/pages/preventiva.js
 import { requireAuth, setupGlobalAuthListener } from '../shared/authGuard.js'
-import { signOut, getUser, getProfile, fetchCidades, fetchParquimetros, fetchPreventivaParquimetrosComStatus, upsertPreventivaManutencao, fetchPreventivaManutencoes } from '../shared/supabaseClient.js'
+import { signOut, getUser, getProfile, fetchCidades, fetchParquimetros, fetchPreventivaParquimetrosComStatus, upsertPreventivaManutencao, fetchPreventivaManutencoes, supabase } from '../shared/supabaseClient.js'
 import { showToast, setButtonLoading, formatDateTime, escapeHtml } from '../shared/ui.js'
 
 requireAuth('login.html')
@@ -23,6 +23,7 @@ const userInfoEl = document.getElementById('userInfo')
 const btnLogout = document.getElementById('btnLogout')
 const cidadeSelectorContainer = document.getElementById('cidadeSelectorContainer')
 const semanaSelect = document.getElementById('semanaSelect')
+const mesSelect = document.getElementById('mesSelect')
 const anoSelect = document.getElementById('anoSelect')
 const semanaAtualInterna = document.getElementById('semanaAtualInterna')
 const anoAtualInterna = document.getElementById('anoAtualInterna')
@@ -45,6 +46,7 @@ const cameraCanvas = document.getElementById('cameraCanvas')
 const capturedImage = document.getElementById('capturedImage')
 const externaFotoBase64 = document.getElementById('externaFotoBase64')
 const exportSemana = document.getElementById('exportSemana')
+const exportMes = document.getElementById('exportMes')
 const exportAno = document.getElementById('exportAno')
 
 // ============================================
@@ -81,20 +83,37 @@ function setupAnoSelect() {
   }
   currentAno = 2026
 
-  // Meses (1-12)
+  // Meses (1-12) - popula selects de mês explicitamente por ID
   const mesAtual = new Date().getMonth() + 1
+  const mesSelectIds = ['mesSelect', 'internaMes', 'externaMes', 'exportMes']
+
   for (let i = 1; i <= 12; i++) {
     const mesNome = new Date(2026, i - 1).toLocaleString('pt-BR', { month: 'long' })
-    const opt = new Option(`${mesNome} (${i})`, i)
-    if (i === currentMes) opt.selected = true
-    // Adiciona em todos os selects de mês
-    document.querySelectorAll('select[id$="Mes"]').forEach(sel => {
-      if (!Array.from(sel.options).some(o => o.value == i)) {
-        sel.add(opt.cloneNode(true))
+    mesSelectIds.forEach(id => {
+      const sel = document.getElementById(id)
+      if (sel && !Array.from(sel.options).some(o => o.value == i)) {
+        const opt = new Option(new Date(2026, i - 1).toLocaleString('pt-BR', { month: 'long' }), i)
+        sel.add(opt)
       }
     })
   }
-  currentMes = mesAtual
+  currentMes = new Date().getMonth() + 1
+
+  // Event listeners para selects globais (header)
+  semanaSelect.addEventListener('change', async () => {
+    currentSemana = parseInt(semanaSelect.value)
+    await loadData()
+  })
+
+  mesSelect.addEventListener('change', async () => {
+    currentMes = parseInt(mesSelect.value)
+    await loadData()
+  })
+
+  anoSelect.addEventListener('change', async () => {
+    currentAno = parseInt(anoSelect.value)
+    await loadData()
+  })
 }
 
 function setupTabs() {
@@ -119,8 +138,6 @@ function setupForms() {
   // Form Interna
   formInterna.addEventListener('submit', handleSubmitInterna)
   document.getElementById('btnCancelarInterna').onclick = () => closeForm('interna')
-  document.getElementById('internaSemana').value = currentSemana
-  document.getElementById('internaAno').value = currentAno
 
   // Checkbox "outros" mostra input extra
   formInterna.querySelectorAll('input[name="servicos"]').forEach(cb => {
@@ -134,8 +151,6 @@ function setupForms() {
   // Form Externa
   formExterna.addEventListener('submit', handleSubmitExterna)
   document.getElementById('btnCancelarExterna').onclick = () => closeForm('externa')
-  document.getElementById('externaSemana').value = currentSemana
-  document.getElementById('externaAno').value = currentAno
 }
 
 function setupCamera() {
@@ -205,6 +220,7 @@ function setupCamera() {
 
 function setupExport() {
   exportSemana.value = currentSemana
+  exportMes.value = currentMes
   exportAno.value = currentAno
   document.getElementById('btnGerarPlanilha').onclick = gerarPlanilhaExcel
 }
@@ -241,12 +257,6 @@ async function createCidadeSelector() {
     currentCidadeId = cidadeSelectEl.value || null
     await loadData()
   })
-
-  // Se admin não selecionou cidade, usa a do perfil
-  if (!currentCidadeId && isAdmin) {
-    // Para admin, se não escolheu, carrega da primeira cidade ou aguarda seleção
-    // Não carrega automaticamente - aguarda seleção do admin
-  }
 }
 
 // ============================================
@@ -287,21 +297,14 @@ function updateLabels() {
   semanaAtualExterna.textContent = label
   anoAtualExterna.textContent = ''
 
-  // Atualiza selects de semana/mês/ano (apenas no header/export)
-  document.getElementById('internaSemana').value = currentSemana
-  document.getElementById('internaAno').value = currentAno
-  document.getElementById('internaMes').value = currentMes
-
-  document.getElementById('externaSemana').value = currentSemana
-  document.getElementById('externaAno').value = currentAno
-  document.getElementById('externaMes').value = currentMes
+  // Atualiza selects globais (header)
+  semanaSelect.value = currentSemana
+  mesSelect.value = currentMes
+  anoSelect.value = currentAno
 
   exportSemana.value = currentSemana
+  exportMes.value = currentMes
   exportAno.value = currentAno
-
-  // Atualiza select de mês no export se existir
-  const exportMes = document.getElementById('exportMes')
-  if (exportMes) exportMes.value = currentMes
 }
 
 async function loadTabela(tipo) {
@@ -391,13 +394,12 @@ function openForm(tipo, parquimetroId, numero, identificador, localizacao) {
   const form = tipo === 'interna' ? formInterna : formExterna
   const parquimetroIdEl = tipo === 'interna' ? internaParquimetroId : externaParquimetroId
   const formTitle = tipo === 'interna' ? document.getElementById('internaFormTitle') : document.getElementById('externaFormTitle')
-  const btnSalvar = tipo === 'interna' ? document.getElementById('btnSalvarInterna') : document.getElementById('btnSalvarExterna')
 
   parquimetroIdEl.value = parquimetroId
   form.reset()
 
   // Preenche dados do parquímetro no título (sem semana/ano/mês no formulário)
-  formTitle.textContent = `${tipo === 'interna' ? 'Registrar' : 'Registrar'} Manutenção ${tipo === 'interna' ? 'Interna' : 'Externa'} - Parquímetro ${numero} (${identificador})`
+  formTitle.textContent = `Registrar Manutenção ${tipo === 'interna' ? 'Interna' : 'Externa'} - Parquímetro ${numero} (${identificador})`
 
   // Reset camera for externa
   if (tipo === 'externa') {
@@ -471,12 +473,10 @@ async function handleSubmitExterna(e) {
   e.preventDefault()
   const formData = new FormData(formExterna)
   const parquimetroId = externaParquimetroId.value
-  const semana = parseInt(formData.get('semana'))
-  const ano = parseInt(formData.get('ano'))
   const observacao = formData.get('observacao')
   const fotoBase64 = externaFotoBase64.value
 
-  if (!parquimetroId || !semana || !ano) {
+  if (!parquimetroId) {
     return showToast('Complete todos os campos.', 'warning')
   }
 
@@ -553,6 +553,7 @@ function closeCamera() {
 // ============================================
 async function gerarPlanilhaExcel() {
   const semana = parseInt(exportSemana.value)
+  const mes = parseInt(exportMes.value)
   const ano = parseInt(exportAno.value)
 
   if (!currentCidadeId) return showToast('Selecione uma cidade.', 'warning')
@@ -561,10 +562,10 @@ async function gerarPlanilhaExcel() {
   setButtonLoading(btn, true)
 
   try {
-    // Busca todas as preventivas da semana/ano
+    // Busca todas as preventivas da semana/mês/ano
     const [internaRes, externaRes] = await Promise.all([
-      fetchPreventivaManutencoes({ cidadeId: currentCidadeId, tipo: 'interna', semana, ano }),
-      fetchPreventivaManutencoes({ cidadeId: currentCidadeId, tipo: 'externa', semana, ano })
+      fetchPreventivaManutencoes({ cidadeId: currentCidadeId, tipo: 'interna', semana, mes, ano }),
+      fetchPreventivaManutencoes({ cidadeId: currentCidadeId, tipo: 'externa', semana, mes, ano })
     ])
 
     const interna = internaRes.data || []
@@ -576,7 +577,7 @@ async function gerarPlanilhaExcel() {
     // Aba Resumo
     const resumoData = [
       ['Relatório de Manutenção Preventiva', '', '', '', ''],
-      ['Semana', semana, '', 'Ano', ano],
+      ['Semana', semana, '', 'Mês', new Date(2026, currentMes - 1).toLocaleString('pt-BR', { month: 'long' }), '', 'Ano', ano],
       ['Cidade', (await fetchCidades({ ativas: true })).data?.find(c => c.id === currentCidadeId)?.nome || '', '', ''],
       ['Gerado em', formatDateTime(new Date().toISOString()), '', '', ''],
       [''],
@@ -595,7 +596,7 @@ async function gerarPlanilhaExcel() {
 
     // Aba Interna
     const { data: parquimetros } = await fetchPreventivaParquimetrosComStatus({
-      cidadeId: currentCidadeId, tipo: 'interna', semana: currentSemana, ano: currentAno
+      cidadeId: currentCidadeId, tipo: 'interna', semana: currentSemana, mes: currentMes, ano: currentAno
     })
 
     const internaData = [
@@ -618,7 +619,7 @@ async function gerarPlanilhaExcel() {
 
     // Aba Externa
     const { data: parquimetrosExt } = await fetchPreventivaParquimetrosComStatus({
-      cidadeId: currentCidadeId, tipo: 'externa', semana: currentSemana, ano: currentAno
+      cidadeId: currentCidadeId, tipo: 'externa', semana: currentSemana, mes: currentMes, ano: currentAno
     })
 
     const externaData = [
@@ -641,7 +642,7 @@ async function gerarPlanilhaExcel() {
 
     // Download
     const cidadeNome = (await fetchCidades({ ativas: true })).data?.find(c => c.id === currentCidadeId)?.nome || 'Cidade'
-    const fileName = `Preventiva_Sem${semana}_${ano}_${cidadeNome.replace(/\s+/g, '_')}.xlsx`
+    const fileName = `Preventiva_Sem${currentSemana}_Mes${currentMes}_${currentAno}_${cidadeNome.replace(/\s+/g, '_')}.xlsx`
     XLSX.writeFile(wb, fileName)
     showToast('Planilha gerada com sucesso!', 'success')
   } catch (e) {
