@@ -213,38 +213,57 @@ async function createCidadeSelector() {
   const { data: cidades } = await fetchCidades({ ativas: true })
   if (!cidades?.length) return
 
+  // Cria label + select para melhor UX
+  const wrapper = document.createElement('div')
+  wrapper.style.display = 'flex'
+  wrapper.style.alignItems = 'center'
+  wrapper.style.gap = 'var(--space-sm)'
+  wrapper.style.flexWrap = 'wrap'
+  wrapper.innerHTML = '<label for="adminCidadeSelect" class="text-sm text-muted" style="white-space: nowrap;">Cidade:</label>'
+
   cidadeSelectEl = document.createElement('select')
   cidadeSelectEl.id = 'adminCidadeSelect'
   cidadeSelectEl.className = 'form-select'
-  cidadeSelectEl.style.minWidth = '200px'
-  cidadeSelectEl.innerHTML = '<option value="">Selecione a cidade...</option>'
+  cidadeSelectEl.style.minWidth = '220px'
+  cidadeSelectEl.innerHTML = '<option value="">Todas as cidades (Admin)</option>'
   cidades.forEach(c => {
     const opt = new Option(`${c.nome}/${c.uf}`, c.id)
     if (c.id === currentCidadeId) opt.selected = true
     cidadeSelectEl.add(opt)
   })
 
+  wrapper.appendChild(cidadeSelectEl)
+
   const container = document.getElementById('cidadeSelectorContainer')
-  container.appendChild(cidadeSelectEl)
+  container.appendChild(wrapper)
 
   cidadeSelectEl.addEventListener('change', async () => {
-    currentCidadeId = cidadeSelectEl.value
+    currentCidadeId = cidadeSelectEl.value || null
     await loadData()
   })
+
+  // Se admin não selecionou cidade, usa a do perfil
+  if (!currentCidadeId && isAdmin) {
+    // Para admin, se não escolheu, carrega da primeira cidade ou aguarda seleção
+    // Não carrega automaticamente - aguarda seleção do admin
+  }
 }
 
 // ============================================
 // CARREGAMENTO DE DADOS
 // ============================================
 async function loadData() {
-  if (!currentCidadeId) {
-    if (isAdmin) {
-      showEmpty('interna', 'Selecione uma cidade para ver os parquímetros.')
-      showEmpty('externa', 'Selecione uma cidade para ver os parquímetros.')
-    } else {
-      showEmpty('interna', 'Você não tem cidade atribuída.')
-      showEmpty('externa', 'Você não tem cidade atribuída.')
-    }
+  // Para admin: se não selecionou cidade, mostra mensagem pedindo para selecionar
+  if (isAdmin && !currentCidadeId) {
+    showEmpty('interna', 'Selecione uma cidade no seletor acima para ver os parquímetros.')
+    showEmpty('externa', 'Selecione uma cidade no seletor acima para ver os parquímetros.')
+    return
+  }
+
+  // Para não-admin: usa cidade do perfil
+  if (!currentCidadeId && !isAdmin) {
+    showEmpty('interna', 'Você não tem cidade atribuída.')
+    showEmpty('externa', 'Você não tem cidade atribuída.')
     return
   }
 
