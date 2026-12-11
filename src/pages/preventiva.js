@@ -14,7 +14,8 @@ let isAdmin = false
 let cidadeSelectEl = null
 let currentTipo = 'interna'
 let currentSemana = 1
-let currentAno = new Date().getFullYear()
+let currentMes = new Date().getMonth() + 1 // 1-12
+let currentAno = 2026 // Começa em 2026
 let cameraStream = null
 
 // Elementos DOM
@@ -71,14 +72,29 @@ async function init() {
 }
 
 function setupAnoSelect() {
-  const anoAtual = new Date().getFullYear()
-  for (let i = anoAtual - 2; i <= anoAtual + 1; i++) {
+  // Anos a partir de 2026
+  for (let i = 2026; i <= new Date().getFullYear() + 1; i++) {
     const opt = new Option(i, i)
-    if (i === anoAtual) opt.selected = true
+    if (i === currentAno) opt.selected = true
     anoSelect.add(opt.cloneNode(true))
     exportAno.add(opt.cloneNode(true))
   }
-  currentAno = anoAtual
+  currentAno = 2026
+
+  // Meses (1-12)
+  const mesAtual = new Date().getMonth() + 1
+  for (let i = 1; i <= 12; i++) {
+    const mesNome = new Date(2026, i - 1).toLocaleString('pt-BR', { month: 'long' })
+    const opt = new Option(`${mesNome} (${i})`, i)
+    if (i === currentMes) opt.selected = true
+    // Adiciona em todos os selects de mês
+    document.querySelectorAll('select[id$="Mes"]').forEach(sel => {
+      if (!Array.from(sel.options).some(o => o.value == i)) {
+        sel.add(opt.cloneNode(true))
+      }
+    })
+  }
+  currentMes = mesAtual
 }
 
 function setupTabs() {
@@ -238,36 +254,53 @@ async function loadData() {
   // Carrega parquimetros com status da preventiva
   await loadTabela('interna')
   await loadTabela('externa')
+
+  // NÃO abre formulários automaticamente - só abre ao clicar em "Fazer"
 }
 
 function updateLabels() {
-  semanaAtualInterna.textContent = currentSemana
-  anoAtualInterna.textContent = currentAno
-  semanaAtualExterna.textContent = currentSemana
-  anoAtualExterna.textContent = currentAno
+  // Atualiza labels do header (semana + mês/ano)
+  const mesNome = new Date(currentAno, currentMes - 1).toLocaleString('pt-BR', { month: 'long' })
+  const label = `Semana ${currentSemana} - ${mesNome}/${currentAno}`
+
+  semanaAtualInterna.textContent = label
+  anoAtualInterna.textContent = ''
+  semanaAtualExterna.textContent = label
+  anoAtualExterna.textContent = ''
+
+  // Atualiza selects de semana/mês/ano (apenas no header/export)
   document.getElementById('internaSemana').value = currentSemana
   document.getElementById('internaAno').value = currentAno
+  document.getElementById('internaMes').value = currentMes
+
   document.getElementById('externaSemana').value = currentSemana
   document.getElementById('externaAno').value = currentAno
+  document.getElementById('externaMes').value = currentMes
+
   exportSemana.value = currentSemana
   exportAno.value = currentAno
+
+  // Atualiza select de mês no export se existir
+  const exportMes = document.getElementById('exportMes')
+  if (exportMes) exportMes.value = currentMes
 }
 
 async function loadTabela(tipo) {
   const tbody = document.querySelector(`#tabela${tipo.charAt(0).toUpperCase() + tipo.slice(1)} tbody`)
   const emptyEl = document.getElementById(`empty${tipo.charAt(0).toUpperCase() + tipo.slice(1)}`)
 
-  tbody.innerHTML = '<tr><td colspan="8" class="text-center">Carregando...</td></tr>'
+  tbody.innerHTML = '<tr><td colspan="7" class="text-center">Carregando...</td></tr>'
 
   const { data, error } = await fetchPreventivaParquimetrosComStatus({
     cidadeId: currentCidadeId,
     tipo,
     semana: currentSemana,
+    mes: currentMes,
     ano: currentAno
   })
 
   if (error) {
-    tbody.innerHTML = `<tr><td colspan="8" class="text-center" style="color: var(--color-danger);">Erro: ${error.message}</td></tr>`
+    tbody.innerHTML = `<tr><td colspan="7" class="text-center" style="color: var(--color-danger);">Erro: ${error.message}</td></tr>`
     return
   }
 
@@ -288,7 +321,6 @@ async function loadTabela(tipo) {
     if (currentTipo === 'interna') {
       return `
         <tr class="${prev ? 'row-done' : ''}">
-          <td>${i + 1}</td>
           <td>${p.numero}</td>
           <td>${escapeHtml(p.identificador)}</td>
           <td>${escapeHtml(p.localizacao || '-')}</td>
@@ -306,7 +338,6 @@ async function loadTabela(tipo) {
       const temFoto = prev?.foto_url ? '📸 Foto' : '📷 Sem foto'
       return `
         <tr class="${prev ? 'row-done' : ''}">
-          <td>${i + 1}</td>
           <td>${p.numero}</td>
           <td>${escapeHtml(p.identificador)}</td>
           <td>${escapeHtml(p.localizacao || '-')}</td>
@@ -342,21 +373,14 @@ function openForm(tipo, parquimetroId, numero, identificador, localizacao) {
   const parquimetroIdEl = tipo === 'interna' ? internaParquimetroId : externaParquimetroId
   const formTitle = tipo === 'interna' ? document.getElementById('internaFormTitle') : document.getElementById('externaFormTitle')
   const btnSalvar = tipo === 'interna' ? document.getElementById('btnSalvarInterna') : document.getElementById('btnSalvarExterna')
-  const semanaEl = tipo === 'interna' ? document.getElementById('internaSemana') : document.getElementById('externaSemana')
-  const anoEl = tipo === 'interna' ? document.getElementById('internaAno') : document.getElementById('externaAno')
 
   parquimetroIdEl.value = parquimetroId
-  semanaEl.value = currentSemana
-  document.getElementById(tipo === 'interna' ? 'internaAno' : 'externaAno').value = currentAno
   form.reset()
 
-  // Preenche dados do parquímetro no título
-  formTitle.textContent = `${tipo === 'interna' ? 'Editar' : 'Registrar'} Manutenção ${tipo === 'interna' ? 'Interna' : 'Externa'} - Parquímetro ${numero} (${identificador})`
+  // Preenche dados do parquímetro no título (sem semana/ano/mês no formulário)
+  formTitle.textContent = `${tipo === 'interna' ? 'Registrar' : 'Registrar'} Manutenção ${tipo === 'interna' ? 'Interna' : 'Externa'} - Parquímetro ${numero} (${identificador})`
 
-  // Se já tem dados, pré-preenche
-  if (tipo === 'interna') {
-    document.getElementById('internaOutrosContainer').style.display = 'none'
-  }
+  // Reset camera for externa
   if (tipo === 'externa') {
     closeCamera()
     externaFotoBase64.value = ''
@@ -385,13 +409,11 @@ async function handleSubmitInterna(e) {
   e.preventDefault()
   const formData = new FormData(formInterna)
   const parquimetroId = internaParquimetroId.value
-  const semana = parseInt(formData.get('semana'))
-  const ano = parseInt(formData.get('ano'))
   const servicos = formData.getAll('servicos')
   const outros = formData.get('outros')
   const observacao = formData.get('observacao')
 
-  if (!parquimetroId || !semana || !ano || servicos.length === 0) {
+  if (!parquimetroId || servicos.length === 0) {
     return showToast('Complete todos os campos.', 'warning')
   }
 
@@ -409,8 +431,9 @@ async function handleSubmitInterna(e) {
     cidadeId: currentCidadeId,
     parquimetroId,
     tipo: 'interna',
-    semana,
-    ano,
+    semana: currentSemana,
+    mes: currentMes,
+    ano: currentAno,
     servicosRealizados: servicosFinal,
     observacao
   })
@@ -473,6 +496,7 @@ async function handleSubmitExterna(e) {
     parquimetroId,
     tipo: 'externa',
     semana: currentSemana,
+    mes: currentMes,
     ano: currentAno,
     servicosRealizados: ['limpeza_externa'],
     fotoUrl,

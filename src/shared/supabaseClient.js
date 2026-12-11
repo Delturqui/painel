@@ -226,6 +226,7 @@ export async function upsertPreventivaManutencao({
   parquimetroId,
   tipo,
   semana,
+  mes,
   ano,
   servicosRealizados,
   fotoUrl,
@@ -241,19 +242,20 @@ export async function upsertPreventivaManutencao({
       parquimetro_id: parquimetroId,
       tipo,
       semana,
+      mes,
       ano,
       servicos_realizados: servicosRealizados || [],
       foto_url: fotoUrl,
       observacao,
       user_id: user.id
-    }, { onConflict: 'parquimetro_id,tipo,semana,ano' })
+    }, { onConflict: 'parquimetro_id,tipo,semana,mes,ano' })
     .select()
     .single()
 
   return { data, error }
 }
 
-export async function fetchPreventivaParquimetrosComStatus({ cidadeId, tipo, semana, ano } = {}) {
+export async function fetchPreventivaParquimetrosComStatus({ cidadeId, tipo, semana, mes, ano } = {}) {
   const { data: parquimetros, error: pError } = await supabase
     .from('parquimetros')
     .select('id, numero, identificador, localizacao')
@@ -269,6 +271,7 @@ export async function fetchPreventivaParquimetrosComStatus({ cidadeId, tipo, sem
     .eq('cidade_id', cidadeId)
     .eq('tipo', tipo)
     .eq('semana', semana)
+    .eq('mes', mes)
     .eq('ano', ano)
 
   if (prError) return { data: null, error: prError }

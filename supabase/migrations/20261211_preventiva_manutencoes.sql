@@ -6,13 +6,14 @@ CREATE TABLE IF NOT EXISTS public.preventiva_manutencoes (
   user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
   tipo TEXT NOT NULL CHECK (tipo IN ('interna', 'externa')),
   semana INT NOT NULL CHECK (semana BETWEEN 1 AND 4),
+  mes INT NOT NULL CHECK (mes BETWEEN 1 AND 12),
   ano INT NOT NULL,
   servicos_realizados TEXT[], -- ex: ['wd', 'limpa_contato']
   foto_url TEXT, -- apenas para externa
   observacao TEXT,
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW(),
-  UNIQUE(parquimetro_id, tipo, semana, ano) -- uma por parquimetro/tipo/semana/ano
+  UNIQUE(parquimetro_id, tipo, semana, mes, ano) -- uma por parquimetro/tipo/semana/mês/ano
 );
 
 -- RLS

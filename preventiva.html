@@ -34,12 +34,14 @@
       <div class="header-actions" style="display: flex; gap: var(--space-sm); flex-wrap: wrap; align-items: center;">
         <div style="display: flex; gap: var(--space-sm); align-items: center; flex-wrap: wrap;">
           <label for="semanaSelect" class="text-sm text-muted">Semana:</label>
-          <select id="semanaSelect" class="form-select" style="width: auto; min-width: 140px;">
+          <select id="semanaSelect" class="form-select" style="width: auto; min-width: 120px;">
             <option value="1">Semana 1</option>
             <option value="2">Semana 2</option>
             <option value="3">Semana 3</option>
             <option value="4">Semana 4</option>
           </select>
+          <label for="mesSelect" class="text-sm text-muted">Mês:</label>
+          <select id="mesSelect" class="form-select" style="width: auto; min-width: 160px;"></select>
           <label for="anoSelect" class="text-sm text-muted">Ano:</label>
           <select id="anoSelect" class="form-select" style="width: auto; min-width: 100px;"></select>
         </div>
@@ -73,22 +75,9 @@
           <form id="formInterna">
             <input type="hidden" id="internaParquimetroId">
             <input type="hidden" id="internaTipo" value="interna">
-
-            <div class="form-row">
-              <div class="form-group">
-                <label for="internaSemana">Semana *</label>
-                <select id="internaSemana" name="semana" required>
-                  <option value="1">Semana 1</option>
-                  <option value="2">Semana 2</option>
-                  <option value="3">Semana 3</option>
-                  <option value="4">Semana 4</option>
-                </select>
-              </div>
-              <div class="form-group">
-                <label for="internaAno">Ano *</label>
-                <select id="internaAno" name="ano" required></select>
-              </div>
-            </div>
+            <input type="hidden" id="internaSemana" name="semana">
+            <input type="hidden" id="internaMes" name="mes">
+            <input type="hidden" id="internaAno" name="ano">
 
             <div class="form-group">
               <label><strong>Serviços Realizados *</strong></label>
@@ -120,7 +109,6 @@
         <table id="tabelaInterna" class="data-table">
           <thead>
             <tr>
-              <th style="width: 40px;">#</th>
               <th>Número</th>
               <th>ID Equipamento</th>
               <th>Localização</th>
@@ -149,22 +137,9 @@
           <form id="formExterna">
             <input type="hidden" id="externaParquimetroId">
             <input type="hidden" id="externaTipo" value="externa">
-
-            <div class="form-row">
-              <div class="form-group">
-                <label for="externaSemana">Semana *</label>
-                <select id="externaSemana" name="semana" required>
-                  <option value="1">Semana 1</option>
-                  <option value="2">Semana 2</option>
-                  <option value="3">Semana 3</option>
-                  <option value="4">Semana 4</option>
-                </select>
-              </div>
-              <div class="form-group">
-                <label for="externaAno">Ano *</label>
-                <select id="externaAno" name="ano" required></select>
-              </div>
-            </div>
+            <input type="hidden" id="externaSemana" name="semana">
+            <input type="hidden" id="externaMes" name="mes">
+            <input type="hidden" id="externaAno" name="ano">
 
             <div class="form-group">
               <label><strong>Foto da Limpeza Externa *</strong></label>
@@ -200,7 +175,6 @@
         <table id="tabelaExterna" class="data-table">
           <thead>
             <tr>
-              <th style="width: 40px;">#</th>
               <th>Número</th>
               <th>ID Equipamento</th>
               <th>Localização</th>
@@ -219,7 +193,7 @@
     <!-- Exportar Excel -->
     <div class="card" style="margin-top: var(--space-lg);">
       <h3>📊 Exportar Planilha Completa</h3>
-      <p class="text-muted">Gera planilha Excel com todas as manutenções da semana/ano selecionado, separando Interna e Externa por abas</p>
+      <p class="text-muted">Gera planilha Excel com todas as manutenções da semana/mês/ano selecionado, separando Interna e Externa por abas</p>
       <div style="display: flex; gap: var(--space-sm); flex-wrap: wrap; margin-top: var(--space-md);">
         <label for="exportSemana" class="text-sm text-muted">Semana:</label>
         <select id="exportSemana" class="form-select" style="width: auto; min-width: 140px;">
@@ -228,6 +202,8 @@
           <option value="3">Semana 3</option>
           <option value="4">Semana 4</option>
         </select>
+        <label for="exportMes" class="text-sm text-muted">Mês:</label>
+        <select id="exportMes" class="form-select" style="width: auto; min-width: 160px;"></select>
         <label for="exportAno" class="text-sm text-muted">Ano:</label>
         <select id="exportAno" class="form-select" style="width: auto; min-width: 100px;"></select>
         <button id="btnGerarPlanilha" class="btn btn-success">📥 Baixar Excel</button>
