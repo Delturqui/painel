@@ -293,7 +293,9 @@ async function loadData() {
 function updateLabels() {
   // Atualiza labels do header (semana + mês/ano)
   const mesNome = new Date(currentAno, currentMes - 1).toLocaleString('pt-BR', { month: 'long' })
-  const label = `Semana ${currentSemana} - ${mesNome}/${currentAno}`
+  // HTML já tem "Semana " antes do span e " / " entre spans
+  // label deve ser só o número da semana + mês/ano (sem "Semana " duplicado)
+  const label = `${currentSemana} - ${mesNome}/${currentAno}`
 
   semanaAtualInterna.textContent = label
   anoAtualInterna.textContent = ''
