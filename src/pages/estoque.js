@@ -252,7 +252,7 @@ function renderMovimentacoes(movs, pecaNome = null, pecaId = null) {
       <td class="text-center ${m.quantidade > 0 ? 'text-success' : 'text-danger'}">${m.quantidade > 0 ? '+' : ''}${m.quantidade}</td>
       <td class="text-center">${m.quantidade_anterior}</td>
       <td class="text-center"><strong>${m.quantidade_nova}</strong></td>
-      <td>${m.user?.raw_user_meta_data?.username || m.user?.email?.split('@')[0] || (m.user_id ? m.user_id.slice(0,8) : '-')}</td>
+      <td>${m.user?.username || (m.user_id ? m.user_id.slice(0,8) : '-')}</td>
       <td>${escapeHtml(m.observacao || '-')}</td>
     </tr>
   `).join('')
