@@ -185,7 +185,8 @@ export async function adjustEstoqueQuantidade(pecaId, delta, userId, observacao)
 }
 
 export async function fetchEstoqueMovimentacoes({ cidadeId, pecaId, limit = 50 } = {}) {
-  let query = supabase.from('estoque_movimentacoes').select('*, user:auth.users!user_id(email, raw_user_meta_data)').order('created_at', { ascending: false }).limit(limit)
+  // Join com auth.users para pegar username/email (sem espaços após vírgula)
+  let query = supabase.from('estoque_movimentacoes').select('*, user:auth.users!user_id(email,raw_user_meta_data)').order('created_at', { ascending: false }).limit(limit)
   if (cidadeId) query = query.eq('cidade_id', cidadeId)
   if (pecaId) query = query.eq('peca_id', pecaId)
   return await query
