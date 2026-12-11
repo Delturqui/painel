@@ -357,7 +357,7 @@ async function loadTabela(tipo) {
           <td>${escapeHtml(servicos)}</td>
           <td>${dataHora}</td>
           <td>
-            <button class="btn btn-sm btn-${prev ? 'outline' : 'primary'}" onclick="openForm('interna', ${p.id}, ${p.numero}, '${escapeHtml(p.identificador)}', '${escapeHtml(p.localizacao || '')}')">
+            <button class="btn btn-sm btn-${prev ? 'outline' : 'primary'}" onclick="openForm('interna', ${jsArg(p.id)}, ${jsArg(p.numero)}, ${jsArg(p.identificador)}, ${jsArg(p.localizacao || '')})">
               ${prev ? '✏️ Editar' : '✅ Fazer'}
             </button>
           </td>
@@ -374,7 +374,7 @@ async function loadTabela(tipo) {
           <td>${temFoto}</td>
           <td>${dataHora}</td>
           <td>
-            <button class="btn btn-sm btn-${prev ? 'outline' : 'primary'}" onclick="openForm('externa', ${p.id}, ${p.numero}, '${escapeHtml(p.identificador)}', '${escapeHtml(p.localizacao || '')}')">
+            <button class="btn btn-sm btn-${prev ? 'outline' : 'primary'}" onclick="openForm('externa', ${jsArg(p.id)}, ${jsArg(p.numero)}, ${jsArg(p.identificador)}, ${jsArg(p.localizacao || '')})">
               ${prev ? '✏️ Editar' : '📸 Fazer'}
             </button>
           </td>
@@ -387,6 +387,13 @@ async function loadTabela(tipo) {
 // ============================================
 // FORMULÁRIOS
 // ============================================
+// Converte um valor em argumento seguro para usar dentro de onclick="..."
+// (texto entre aspas + escape de HTML, para aceitar UUID, aspas e acentos)
+function jsArg(value) {
+  return JSON.stringify(value ?? '')
+    .replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+}
+
 function openForm(tipo, parquimetroId, numero, identificador, localizacao) {
   currentTipo = tipo
   document.querySelectorAll('.tab-btn').forEach(b => {
